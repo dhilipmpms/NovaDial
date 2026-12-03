@@ -135,6 +135,14 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(SHOW_AUDIO_ROUTE_BUTTONS, false)
         set(showAudioRouteButtons) = prefs.edit().putBoolean(SHOW_AUDIO_ROUTE_BUTTONS, showAudioRouteButtons).apply()
 
+    var showFloatingCallButton: Boolean
+        get() = prefs.getBoolean(SHOW_FLOATING_CALL_BUTTON, true)
+        set(showFloatingCallButton) = prefs.edit().putBoolean(SHOW_FLOATING_CALL_BUTTON, showFloatingCallButton).apply()
+
+    var useSystemCallNotification: Boolean
+        get() = prefs.getBoolean(USE_SYSTEM_CALL_NOTIFICATION, false)
+        set(useSystemCallNotification) = prefs.edit().putBoolean(USE_SYSTEM_CALL_NOTIFICATION, useSystemCallNotification).apply()
+
     var wasOverlaySnackbarConfirmed: Boolean
         get() = prefs.getBoolean(WAS_OVERLAY_SNACKBAR_CONFIRMED, false)
         set(wasOverlaySnackbarConfirmed) = prefs.edit().putBoolean(WAS_OVERLAY_SNACKBAR_CONFIRMED, wasOverlaySnackbarConfirmed).apply()

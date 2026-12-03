@@ -88,7 +88,8 @@ class MainActivity : SimpleActivity() {
             config.defaultDialerPromptDismissed = false
             checkContactPermissions()
 
-            if (!config.wasOverlaySnackbarConfirmed && !Settings.canDrawOverlays(this)) {
+            val needsOverlayPrompt = config.showFloatingCallButton && !config.wasOverlaySnackbarConfirmed
+            if (needsOverlayPrompt && !Settings.canDrawOverlays(this)) {
                 val snackbar = Snackbar.make(
                     binding.mainHolder,
                     R.string.allow_displaying_over_other_apps,

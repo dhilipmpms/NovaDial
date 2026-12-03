@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager.IMPORTANCE_DEFAULT
 import android.app.NotificationManager.IMPORTANCE_HIGH
 import android.app.PendingIntent
+import android.app.Person
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -29,6 +30,7 @@ import com.novadial.phone.extensions.config
 import com.novadial.phone.models.AudioRoute
 
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import com.novadial.phone.models.CallContact
 
 class CallNotificationManager(private val context: Context) {
@@ -183,15 +185,16 @@ class CallNotificationManager(private val context: Context) {
         val currentRoute = CallManager.getCallAudioRoute()
         val isSpeakerOn = currentRoute == AudioRoute.SPEAKER
 
+        val isCallActiveOrDialing = callState == Call.STATE_ACTIVE ||
+                callState == Call.STATE_DIALING ||
+                callState == Call.STATE_CONNECTING ||
+                callState == Call.STATE_HOLDING
+
         val collapsedView = RemoteViews(context.packageName, R.layout.call_notification).apply {
             setText(R.id.notification_caller_name, callerName)
             setText(R.id.notification_call_status, context.getString(contentTextId))
             setVisibleIf(R.id.notification_accept_call, isRinging)
 
-            val isCallActiveOrDialing = callState == Call.STATE_ACTIVE ||
-                    callState == Call.STATE_DIALING ||
-                    callState == Call.STATE_CONNECTING ||
-                    callState == Call.STATE_HOLDING
             setVisibleIf(R.id.notification_toggle_mute, isCallActiveOrDialing)
             setVisibleIf(R.id.notification_toggle_speaker, isCallActiveOrDialing)
 
@@ -243,7 +246,6 @@ class CallNotificationManager(private val context: Context) {
             .setContentIntent(openAppPendingIntent)
             .setDeleteIntent(deletePendingIntent)
             .setCategory(Notification.CATEGORY_CALL)
-            .setCustomContentView(collapsedView)
             .setOngoing(true)
             .setUsesChronometer(callState == Call.STATE_ACTIVE)
             // Anchor the chronometer to the real connect time so reposts don't restart it.
@@ -253,8 +255,46 @@ class CallNotificationManager(private val context: Context) {
                 if (callState == Call.STATE_ACTIVE && connectTime > 0L) setWhen(connectTime)
             }
             .setChannelId(channelId)
-            .setStyle(Notification.DecoratedCustomViewStyle())
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+
+        // CallStyle is what the system ranks at the top of the notification shade
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.config.useSystemCallNotification) {
+            val person = Person.Builder()
+                .setName(callerName)
+                .setImportant(true)
+                .apply {
+                    if (callContactAvatar != null) {
+                        setIcon(Icon.createWithBitmap(callContactAvatarHelper.getCircularBitmap(callContactAvatar)))
+                    }
+                }
+                .build()
+
+            val style = if (isRinging) {
+                Notification.CallStyle.forIncomingCall(person, declineOrEndPendingIntent, acceptPendingIntent)
+            } else {
+                Notification.CallStyle.forOngoingCall(person, declineOrEndPendingIntent)
+            }
+            builder.setStyle(style).setContentText(context.getString(contentTextId))
+
+            if (isCallActiveOrDialing) {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_microphone_off_vector),
+                        context.getString(if (isMuted) R.string.unmute else R.string.mute),
+                        mutePendingIntent
+                    ).build()
+                )
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_volume_up_vector),
+                        context.getString(if (isSpeakerOn) R.string.speaker_off else R.string.audio_route_speaker),
+                        speakerPendingIntent
+                    ).build()
+                )
+            }
+        } else {
+            builder.setCustomContentView(collapsedView).setStyle(Notification.DecoratedCustomViewStyle())
+        }
 
         if (shouldAttachFsi) {
             // Marked as sent only when actually posted (see schedulePost): an update that is built but superseded
