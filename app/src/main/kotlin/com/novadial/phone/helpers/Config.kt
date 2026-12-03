@@ -26,7 +26,7 @@ class Config(context: Context) : BaseConfig(context) {
         }
     }
 
-    private val regionHint: String by lazy {
+    val regionHint: String by lazy {
         val telephonyManager = context.getSystemService(TelephonyManager::class.java)
         listOf(
             telephonyManager?.simCountryIso,
