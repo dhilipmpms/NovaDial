@@ -79,10 +79,6 @@ class CallService : InCallService() {
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         ContactsCache.getContacts(this) { /* ensure cache is warming */ }
-        CallManager.onCallAdded(call)
-        CallManager.inCallService = this
-        call.registerCallback(callListener)
-        RingtoneVolumeHelper.handleCallStateChanged(this, call)
 
         // Incoming/Outgoing (locked): high priority (FSI)
         // Incoming (unlocked): if user opted in, low priority ➜ manual activity start, otherwise high priority (FSI)
@@ -95,8 +91,14 @@ class CallService : InCallService() {
             isIncoming && !isDeviceLocked -> config.alwaysShowFullscreen
             else -> true
         }
+        if (lowPriority) callNotificationManager.markLowPriority(call)
 
-        callNotificationManager.setupNotification(lowPriority)
+        CallManager.onCallAdded(call)
+        CallManager.inCallService = this
+        call.registerCallback(callListener)
+        RingtoneVolumeHelper.handleCallStateChanged(this, call)
+
+        callNotificationManager.setupNotification()
 
         val hasExistingCall = CallManager.getActiveCall() != null || CallManager.getHeldCall() != null
         // Determine whether CallActivity should be launched or brought to foreground:

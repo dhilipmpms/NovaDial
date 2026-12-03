@@ -41,6 +41,7 @@ class CallNotificationManager(private val context: Context) {
         private const val DISMISS_CALL_CODE = 4
         private const val END_CALL_CODE = 5
         private var postedFullScreenIntentCallKey: String? = null
+        private var lowPriorityCallKey: String? = null
 
         /** Identifies the call a notification action was created for (see [CallActionReceiver]). */
         const val EXTRA_CALL_KEY = "com.novadial.phone.extra.CALL_KEY"
@@ -71,8 +72,13 @@ class CallNotificationManager(private val context: Context) {
     private var lastPostedAvatar: Bitmap? = null
     private val createdChannels = mutableSetOf<String>()
 
+    // Call before CallManager learns about the call, so no listener refresh can post a heads-up first
+    fun markLowPriority(call: Call) {
+        lowPriorityCallKey = getCallKey(call)
+    }
+
     @SuppressLint("NewApi")
-    fun setupNotification(lowPriority: Boolean = false) {
+    fun setupNotification() {
         val activeOrHeldCall = CallManager.getActiveCall() ?: CallManager.getHeldCall()
         val ringingCall = CallManager.getRingingCall()
         val targetCall = activeOrHeldCall ?: ringingCall ?: CallManager.getPrimaryCall()
@@ -99,7 +105,7 @@ class CallNotificationManager(private val context: Context) {
         }
         val initialAvatar = if (lastPostedCallHandle == currentHandle) lastPostedAvatar else null
 
-        postNotificationInternal(targetCall, initialContact, initialAvatar, lowPriority, token)
+        postNotificationInternal(targetCall, initialContact, initialAvatar, token)
 
         // Async pass: load full contact details & photo, then refresh
         getCallContact(context.applicationContext, targetCall) { callContact ->
@@ -109,7 +115,7 @@ class CallNotificationManager(private val context: Context) {
                 lastPostedContact = callContact
                 lastPostedAvatar = callContactAvatar
             }
-            postNotificationInternal(targetCall, callContact, callContactAvatar, lowPriority, token)
+            postNotificationInternal(targetCall, callContact, callContactAvatar, token)
         }
     }
 
@@ -118,7 +124,6 @@ class CallNotificationManager(private val context: Context) {
         targetCall: Call,
         callContact: CallContact,
         callContactAvatar: Bitmap?,
-        lowPriority: Boolean,
         token: Long
     ) {
         if (token != currentSessionToken) return
@@ -136,7 +141,9 @@ class CallNotificationManager(private val context: Context) {
         // Suppress FSI when there is already an active call (call-waiting scenario),
         // or when FSI has already been posted for this ringing call session,
         // or when CallActivity is already in the foreground.
-        val isHighPriority = callState == Call.STATE_RINGING && activeOrHeldCall == null && !lowPriority
+        // No heads-up while the full-screen call screen is showing or the user chose it over the notification.
+        val isHighPriority = callState == Call.STATE_RINGING && activeOrHeldCall == null &&
+            lowPriorityCallKey != callKey && !CallActivity.isInForeground
         val shouldAttachFsi = isHighPriority && postedFullScreenIntentCallKey != callKey && !CallActivity.isInForeground
         val channelId = if (isHighPriority) "simple_dialer_call_high_priority" else "simple_dialer_call"
         createNotificationChannel(isHighPriority, channelId)
@@ -353,6 +360,7 @@ class CallNotificationManager(private val context: Context) {
         lastPostedContact = null
         lastPostedAvatar = null
         postedFullScreenIntentCallKey = null
+        lowPriorityCallKey = null
         val service = context as? Service
         if (service != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
