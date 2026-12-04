@@ -153,7 +153,8 @@ class ContactDetailsActivity : SimpleActivity() {
         }
 
         val phoneNumber = intent.getStringExtra(EXTRA_PHONE_NUMBER) ?: prefillPhone
-        if (contactId == -1L && !phoneNumber.isNullOrEmpty()) {
+        // A new-contact request must create a contact, not edit whichever contact already has this number.
+        if (contactId == -1L && !isNewContact && !phoneNumber.isNullOrEmpty()) {
             try {
                 val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(phoneNumber))
                 val projection = arrayOf(ContactsContract.PhoneLookup._ID)
@@ -440,7 +441,8 @@ class ContactDetailsActivity : SimpleActivity() {
                     ContactsContract.Contacts.PHOTO_URI,
                     ContactsContract.Contacts.CUSTOM_RINGTONE
                 )
-                contentResolver.query(contactUri, contactProjection, null, null, null)?.use { cursor ->
+                val contactCursor = contentResolver.query(contactUri, contactProjection, null, null, null)
+                val contactExists = contactCursor?.use { cursor ->
                     if (cursor.moveToFirst()) {
                         val nameIndex = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
                         val starredIndex = cursor.getColumnIndex(ContactsContract.Contacts.STARRED)
@@ -449,7 +451,20 @@ class ContactDetailsActivity : SimpleActivity() {
                         contactName = if (nameIndex >= 0) cursor.getString(nameIndex) ?: "" else ""
                         isFavorite = if (starredIndex >= 0) cursor.getInt(starredIndex) == 1 else false
                         currentPhotoUriString = if (photoUriIndex >= 0) cursor.getString(photoUriIndex) ?: "" else ""
+                        true
+                    } else {
+                        false
                     }
+                } ?: false
+                // Deleted since it was opened (stale shortcut or call history entry): close like onCreate does.
+                if (!contactExists) {
+                    runOnUiThread {
+                        if (generation == loadGeneration) {
+                            toast("Contact not found")
+                            finish()
+                        }
+                    }
+                    return@ensureBackgroundThread
                 }
 
                 // 2. Raw Contact ID lookup
