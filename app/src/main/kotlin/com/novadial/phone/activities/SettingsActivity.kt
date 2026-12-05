@@ -130,6 +130,8 @@ class SettingsActivity : SimpleActivity() {
         setupShowCallConfirmation()
         setupDisableProximitySensor()
         setupShowAudioRouteButtons()
+        setupShowFloatingCallButton()
+        setupUseSystemCallNotification()
         setupDisableSwipeToAnswer()
         setupAlwaysShowFullscreen()
         setupMaxVolumeIncoming()
@@ -704,6 +706,27 @@ class SettingsActivity : SimpleActivity() {
             settingsShowAudioRouteButtonsHolder.setOnClickListener {
                 settingsShowAudioRouteButtons.toggle()
                 config.showAudioRouteButtons = settingsShowAudioRouteButtons.isChecked
+            }
+        }
+    }
+
+    private fun setupShowFloatingCallButton() {
+        binding.apply {
+            settingsShowFloatingCallButton.isChecked = config.showFloatingCallButton
+            settingsShowFloatingCallButtonHolder.setOnClickListener {
+                settingsShowFloatingCallButton.toggle()
+                config.showFloatingCallButton = settingsShowFloatingCallButton.isChecked
+            }
+        }
+    }
+
+    private fun setupUseSystemCallNotification() {
+        binding.apply {
+            settingsUseSystemCallNotificationHolder.beVisibleIf(isSPlus())
+            settingsUseSystemCallNotification.isChecked = config.useSystemCallNotification
+            settingsUseSystemCallNotificationHolder.setOnClickListener {
+                settingsUseSystemCallNotification.toggle()
+                config.useSystemCallNotification = settingsUseSystemCallNotification.isChecked
             }
         }
     }

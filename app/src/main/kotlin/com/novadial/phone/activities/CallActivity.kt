@@ -1514,7 +1514,7 @@ class CallActivity : SimpleActivity() {
         // Never open the overlay permission screen from here: it would cover the ongoing call
         // and leave the user outside the call UI after waking the device (issue #88).
         // MainActivity already offers the permission prompt.
-        if (!Settings.canDrawOverlays(this)) {
+        if (!config.showFloatingCallButton || !Settings.canDrawOverlays(this)) {
             return
         }
 

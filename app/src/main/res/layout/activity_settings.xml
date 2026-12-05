@@ -531,6 +531,36 @@
             </RelativeLayout>
 
             <RelativeLayout
+                android:id="@+id/settings_show_floating_call_button_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_show_floating_call_button"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/show_floating_call_button" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
+                android:id="@+id/settings_use_system_call_notification_holder"
+                style="@style/SettingsHolderSwitchStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <org.fossify.commons.views.MyMaterialSwitch
+                    android:id="@+id/settings_use_system_call_notification"
+                    style="@style/SettingsSwitchStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/use_system_call_notification" />
+
+            </RelativeLayout>
+
+            <RelativeLayout
                 android:id="@+id/settings_disable_swipe_to_answer_holder"
                 style="@style/SettingsHolderSwitchStyle"
                 android:layout_width="match_parent"
