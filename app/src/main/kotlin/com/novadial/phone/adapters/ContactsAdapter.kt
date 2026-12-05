@@ -45,7 +45,7 @@ class ContactsAdapter(
     recyclerView: MyRecyclerView,
     highlightText: String = "",
     private val refreshItemsListener: RefreshItemsListener? = null,
-    var viewType: Int = VIEW_TYPE_LIST,
+    viewType: Int = VIEW_TYPE_LIST,
     private val showDeleteButton: Boolean = true,
     private val enableDrag: Boolean = false,
     private val allowLongClick: Boolean = true,
@@ -61,22 +61,38 @@ class ContactsAdapter(
     var onDragEndListener: (() -> Unit)? = null
     var onSpanCountListener: (Int) -> Unit = {}
 
+    // FavoritesFragment keeps this adapter when switching between list and grid,
+    // so the drag directions and pinch zoom have to follow the new view type.
+    var viewType: Int = viewType
+        set(value) {
+            if (field == value) return
+            field = value
+            setupViewTypeTouch()
+        }
 
     init {
         setupDragListener(true)
+        setupViewTypeTouch()
 
+        if (enableDrag) {
+            startReorderDragListener = object : StartReorderDragListener {
+                override fun requestDrag(viewHolder: RecyclerView.ViewHolder) {
+                    touchHelper?.startDrag(viewHolder)
+                }
+            }
+        }
+    }
+
+    private fun setupViewTypeTouch() {
         if (recyclerView.layoutManager is GridLayoutManager) {
             setupZoomListener(this)
         }
 
         if (enableDrag) {
-            touchHelper = ItemTouchHelper(ItemMoveCallback(this, viewType == VIEW_TYPE_GRID))
-            touchHelper!!.attachToRecyclerView(recyclerView)
-
-            startReorderDragListener = object : StartReorderDragListener {
-                override fun requestDrag(viewHolder: RecyclerView.ViewHolder) {
-                    touchHelper?.startDrag(viewHolder)
-                }
+            // Horizontal drag is fixed when the callback is created, so replace the helper.
+            touchHelper?.attachToRecyclerView(null)
+            touchHelper = ItemTouchHelper(ItemMoveCallback(this, viewType == VIEW_TYPE_GRID)).apply {
+                attachToRecyclerView(recyclerView)
             }
         }
     }
