@@ -665,7 +665,7 @@ class CallActivity : SimpleActivity() {
             contentDescription = getString(if (isSpeakerOn) R.string.turn_speaker_off else R.string.turn_speaker_on)
             setImageResource(AudioRoute.SPEAKER.iconRes)
         }
-        callAudioBluetooth.beVisible()
+        setBluetoothButtonVisible(true)
 
         mapOf(
             callToggleSpeaker to (route == AudioRoute.SPEAKER),
@@ -677,8 +677,31 @@ class CallActivity : SimpleActivity() {
         }
     }
 
+    // The dialpad hides the buttons under it and hideDialpad() restores the ones saved on open,
+    // so a Bluetooth change while it is open updates that list instead of the button.
+    // shortcut: a connect during the 200 ms close animation keeps the button hidden until the next route change.
+    private fun setBluetoothButtonVisible(visible: Boolean) {
+        val button = binding.callAudioBluetooth
+        if (!binding.dialpadWrapper.isVisible()) {
+            button.beVisibleIf(visible)
+            return
+        }
+
+        val isSaved = viewsUnderDialpad.any { it.first == button }
+        if (visible && !isSaved) {
+            button.scaleX = 0f
+            button.scaleY = 0f
+            button.alpha = 0f
+            button.beGone()
+            viewsUnderDialpad.add(Pair(button, 1f))
+        } else if (!visible) {
+            viewsUnderDialpad.removeAll { it.first == button }
+            button.beGone()
+        }
+    }
+
     private fun updateAudioRouteToggle(route: AudioRoute, supportedAudioRoutes: Array<AudioRoute>) {
-        binding.callAudioBluetooth.beGone()
+        setBluetoothButtonVisible(false)
         binding.callToggleSpeaker.apply {
             isSelected = false
             val bluetoothConnected = supportedAudioRoutes.contains(AudioRoute.BLUETOOTH)
