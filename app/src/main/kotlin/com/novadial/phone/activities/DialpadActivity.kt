@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Telephony.Sms.Intents.SECRET_CODE_ACTION
+import android.telephony.PhoneNumberFormattingTextWatcher
+import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import android.util.TypedValue
 import android.view.KeyEvent
@@ -90,6 +92,12 @@ class DialpadActivity : SimpleActivity() {
             'ь' to 9, 'э' to 9, 'ю' to 9, 'я' to 9
         )
     }
+
+    // The input may show separators (111-333-4455); search and calls take the bare number.
+    private val dialpadNumber: String
+        get() = PhoneNumberUtils.stripSeparators(
+            PhoneNumberUtils.convertKeypadLettersToDigits(binding.dialpadInput.value)
+        )
 
     @Suppress("LongMethod")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -194,9 +202,12 @@ class DialpadActivity : SimpleActivity() {
         binding.apply {
             dialpadClearChar.setOnClickListener { clearChar(it) }
             dialpadClearChar.setOnLongClickListener { clearInput(); true }
-            dialpadCallButton.setOnClickListener { initCall(dialpadInput.value) }
+            dialpadCallButton.setOnClickListener { initCall() }
             dialpadCallButton.setOnLongClickListener { initCallWithSimSelector() }
-            dialpadInput.onTextChangeListener { dialpadValueChanged(it) }
+            if (config.formatPhoneNumbers) {
+                dialpadInput.addTextChangedListener(PhoneNumberFormattingTextWatcher(config.regionHint))
+            }
+            dialpadInput.onTextChangeListener { dialpadValueChanged(dialpadNumber) }
             dialpadInput.requestFocus()
             dialpadInput.disableKeyboard()
         }
@@ -255,7 +266,7 @@ class DialpadActivity : SimpleActivity() {
     }
 
     private fun addNumberToContact() {
-        startAddContactIntent(binding.dialpadInput.value)
+        startAddContactIntent(dialpadNumber)
     }
 
     private fun dialpadPressed(char: Char, view: View?) {
@@ -345,11 +356,11 @@ class DialpadActivity : SimpleActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
         super.onActivityResult(requestCode, resultCode, resultData)
         if (requestCode == REQUEST_CODE_SET_DEFAULT_DIALER && isNovaDialDefaultDialer()) {
-            dialpadValueChanged(binding.dialpadInput.value)
+            dialpadValueChanged(dialpadNumber)
         }
     }
 
-    private fun initCall(number: String = binding.dialpadInput.value, name: String? = null) {
+    private fun initCall(number: String = dialpadNumber, name: String? = null) {
         if (number.isNotEmpty()) {
             startCallWithConfirmationCheck(number, name ?: number)
             clearInputWithDelay()
@@ -366,7 +377,7 @@ class DialpadActivity : SimpleActivity() {
     }
 
     private fun initCallWithSimSelector(): Boolean {
-        val number = binding.dialpadInput.value
+        val number = dialpadNumber
         return if (areMultipleSIMsAvailable() && number.isNotEmpty()) {
             startCallWithConfirmationCheck(
                 recipient = number,
