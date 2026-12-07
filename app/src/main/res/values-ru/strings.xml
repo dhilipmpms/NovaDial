@@ -253,4 +253,9 @@
     <string name="call_recording_server_import_error">Не удалось импортировать файл: %1$s</string>
     <string name="call_recording_status_server">scrcpy-сервер</string>
     <string name="call_recording_value_server_bundled">Установлен</string>
+    <string name="use_system_call_notification">Использовать уведомление о вызове Android (остается в верхней части панели уведомлений)</string>
+    <string name="mute">Отключить звук</string>
+    <string name="unmute">Включить звук</string>
+    <string name="speaker_off">Выключить динамик</string>
+    <string name="show_floating_call_button">Показывать плавающую кнопку вызова при выходе с экрана вызова</string>
 </resources>
