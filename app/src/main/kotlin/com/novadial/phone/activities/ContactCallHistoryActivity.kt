@@ -57,6 +57,7 @@ import com.novadial.phone.extensions.config
 import com.novadial.phone.extensions.getNameToDisplay
 import com.novadial.phone.extensions.startCallWithConfirmationCheck
 import com.novadial.phone.extensions.startNovaContactDetailsIntent
+import com.novadial.phone.extensions.startVideoCallIntent
 import com.novadial.phone.helpers.ContactsCache
 import com.novadial.phone.helpers.RecentsHelper
 import com.novadial.phone.models.RecentCall
@@ -260,15 +261,7 @@ class ContactCallHistoryActivity : SimpleActivity() {
     }
 
     private fun launchVideoCall() {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.fromParts("tel", seedCall.phoneNumber, null)).apply {
-            putExtra("android.telecom.extra.START_CALL_WITH_VIDEO_STATE", VideoProfile.STATE_BIDIRECTIONAL)
-        }
-
-        if (intent.resolveActivity(packageManager) != null) {
-            startActivity(intent)
-        } else {
-            toast(R.string.no_video_call_app)
-        }
+        startVideoCallIntent(seedCall.phoneNumber)
     }
 
     private fun queryContactInfo() {
