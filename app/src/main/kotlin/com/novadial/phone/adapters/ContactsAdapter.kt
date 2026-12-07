@@ -37,6 +37,7 @@ import com.novadial.phone.extensions.startContactDetailsIntent
 import com.novadial.phone.extensions.startNovaContactDetailsIntent
 import com.novadial.phone.interfaces.RefreshItemsListener
 import com.novadial.phone.helpers.AvatarShapeHelper
+import com.novadial.phone.helpers.ContactsCache
 import java.util.Collections
 
 class ContactsAdapter(
@@ -305,9 +306,16 @@ class ContactsAdapter(
         val contactsToRemove = getSelectedItems()
         val positions = getSelectedItemPositions()
         contacts.removeAll(contactsToRemove)
-        val idsToRemove = contactsToRemove.map { it.rawId }.toMutableList() as ArrayList<Int>
+        // Contacts in "Phone storage (not visible by other apps)" live in the app's own database, not the system provider.
+        val (privateContacts, deviceContacts) = contactsToRemove.partition { it.isPrivate() }
+        val idsToRemove = deviceContacts.map { it.rawId }.toMutableList() as ArrayList<Int>
 
         SimpleContactsHelper(activity).deleteContactRawIDs(idsToRemove) {
+            if (privateContacts.isNotEmpty()) {
+                LocalContactsHelper(activity).deleteContactIds(privateContacts.map { it.id.toLong() }.toMutableList())
+                // The cache only watches the system provider, so it would keep showing the deleted private contacts.
+                ContactsCache.invalidate()
+            }
             activity.runOnUiThread {
                 if (contacts.isEmpty()) {
                     refreshItemsListener?.refreshItems()

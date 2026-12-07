@@ -38,6 +38,7 @@ import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.adjustForContrast
 import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
+import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.formatPhoneNumber
 import org.fossify.commons.extensions.getAlertDialogBuilder
@@ -51,6 +52,7 @@ import org.fossify.commons.extensions.setupDialogStuff
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.viewBinding
+import org.fossify.commons.helpers.LocalContactsHelper
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.PERMISSION_WRITE_CONTACTS
 import org.fossify.commons.helpers.SimpleContactsHelper
@@ -62,6 +64,7 @@ import com.novadial.phone.databinding.ItemContactPhoneNumberBinding
 import com.novadial.phone.databinding.ItemEditPhoneNumberBinding
 import com.novadial.phone.extensions.config
 import com.novadial.phone.extensions.getFormattedContactName
+import com.novadial.phone.extensions.getNameToDisplay
 import com.novadial.phone.extensions.startCallWithConfirmationCheck
 import com.novadial.phone.helpers.ContactsCache
 import com.novadial.phone.models.Events
@@ -77,6 +80,8 @@ class ContactDetailsActivity : SimpleActivity() {
     private var rawContactAccountType: String = ""
     private var contactName: String = ""
     private var isFavorite = false
+    // Stored in the app's own database ("Phone storage (not visible by other apps)"), not the system provider.
+    private var isPrivateContact = false
     private var selectedPhotoUri: Uri? = null
 
     private var firstName: String = ""
@@ -402,8 +407,12 @@ class ContactDetailsActivity : SimpleActivity() {
         binding.progressIndicator.beVisible()
         ensureBackgroundThread {
             try {
-                val contactUri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
-                contentResolver.delete(contactUri, null, null)
+                if (isPrivateContact) {
+                    LocalContactsHelper(this).deleteContactIds(mutableListOf(contactId))
+                } else {
+                    val contactUri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+                    contentResolver.delete(contactUri, null, null)
+                }
 
                 ContactsCache.invalidate()
                 com.novadial.phone.helpers.RecentsHelper(this).invalidateCache()
@@ -456,8 +465,23 @@ class ContactDetailsActivity : SimpleActivity() {
                         false
                     }
                 } ?: false
-                // Deleted since it was opened (stale shortcut or call history entry): close like onCreate does.
                 if (!contactExists) {
+                    val privateContact = LocalContactsHelper(this).getContactWithId(contactId.toInt())
+                    if (privateContact != null) {
+                        isPrivateContact = true
+                        contactName = privateContact.getNameToDisplay(this)
+                        isFavorite = privateContact.starred == 1
+                        currentPhotoUriString = privateContact.photoUri
+                        phoneNumbersList.clear()
+                        privateContact.phoneNumbers.mapTo(phoneNumbersList) {
+                            PhoneNumberData(number = it.value, type = it.type, label = it.label)
+                        }
+                        runOnUiThread {
+                            if (generation == loadGeneration) bindUI()
+                        }
+                        return@ensureBackgroundThread
+                    }
+                    // Deleted since it was opened (stale shortcut or call history entry): close like onCreate does.
                     runOnUiThread {
                         if (generation == loadGeneration) {
                             toast("Contact not found")
@@ -587,6 +611,11 @@ class ContactDetailsActivity : SimpleActivity() {
         binding.progressIndicator.beGone()
         invalidateOptionsMenu()
 
+        // Editing, ringtone and call screen background only work on system provider contacts.
+        listOf(binding.editContactRow, binding.divider1, binding.customRingtoneRow, binding.divider2, binding.callScreenBgRow)
+            .forEach { it.beGoneIf(isPrivateContact) }
+        binding.contactDetailsToolbar.menu.findItem(R.id.action_edit)?.isVisible = !isPrivateContact
+
         binding.contactName.text = if (contactName.isNotEmpty()) contactName else getString(R.string.unknown_caller)
         val primaryNum = phoneNumbersList.firstOrNull()?.number ?: ""
         val formattedPrimary = if (config.formatPhoneNumbers) primaryNum.formatPhoneNumber() else primaryNum
@@ -684,11 +713,15 @@ class ContactDetailsActivity : SimpleActivity() {
     private fun toggleFavorite() {
         ensureBackgroundThread {
             try {
-                val values = ContentValues().apply {
-                    put(ContactsContract.Contacts.STARRED, if (isFavorite) 0 else 1)
+                if (isPrivateContact) {
+                    LocalContactsHelper(this).toggleFavorites(arrayOf(contactId.toInt()), !isFavorite)
+                } else {
+                    val values = ContentValues().apply {
+                        put(ContactsContract.Contacts.STARRED, if (isFavorite) 0 else 1)
+                    }
+                    val contactUri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+                    contentResolver.update(contactUri, values, null, null)
                 }
-                val contactUri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
-                contentResolver.update(contactUri, values, null, null)
                 isFavorite = !isFavorite
                 ContactsCache.invalidate()
                 runOnUiThread {
