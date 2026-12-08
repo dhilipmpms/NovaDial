@@ -14,7 +14,7 @@ class MissedCallReceiver : BroadcastReceiver() {
 
             if (count > 0) {
                 val pendingResult = goAsync()
-                MissedCallNotifier.showMissedCallNotification(context, count, number) {
+                MissedCallNotifier.refresh(context, count, number) {
                     pendingResult.finish()
                 }
             } else {

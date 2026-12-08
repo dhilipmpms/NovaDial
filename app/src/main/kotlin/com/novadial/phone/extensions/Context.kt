@@ -24,6 +24,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import com.novadial.phone.helpers.Config
 import com.novadial.phone.helpers.DEFAULT_FILE_NAME
 import com.novadial.phone.helpers.MissedCallNotifier
+import com.novadial.phone.helpers.MissedCallReconciler
 import com.novadial.phone.dialogs.ImportContactsDialog
 import com.novadial.phone.models.SIMAccount
 import org.fossify.commons.activities.BaseSimpleActivity
@@ -84,13 +85,15 @@ fun Context.areMultipleSIMsAvailable(): Boolean {
 fun Context.clearMissedCalls() {
     ensureBackgroundThread {
         try {
-            // notification cancellation triggers MissedCallNotifier.clearMissedCalls() which, in turn,
-            // should update the database and reset the cached missed call count in MissedCallNotifier.java
-            // https://android.googlesource.com/platform/packages/services/Telecomm/+/master/src/com/android/server/telecom/ui/MissedCallNotifierImpl.java#170
             telecomManager.cancelMissedCallsNotification()
             MissedCallNotifier.cancelMissedCallNotification(this)
         } catch (ignored: Exception) {
         }
+        // Telecom marks the calls in the call log only when it shows the notification itself.
+        // When the default dialer shows it, as this app does, Telecom expects the dialer to mark
+        // them (MissedCallNotifierImpl.clearMissedCalls). Unmarked calls stay NEW and Telecom
+        // reports them again after every reboot.
+        MissedCallReconciler.markAllRead(this)
     }
 }
 
