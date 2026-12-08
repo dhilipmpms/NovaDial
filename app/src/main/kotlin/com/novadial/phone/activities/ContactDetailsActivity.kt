@@ -480,7 +480,20 @@ class ContactDetailsActivity : SimpleActivity() {
                 val rawSelection = "${ContactsContract.RawContacts.CONTACT_ID} = ?"
                 val rawArgs = arrayOf(contactId.toString())
                 contentResolver.query(rawUri, rawProjection, rawSelection, rawArgs, RAW_CONTACTS_ORDER)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
+                    // The copy an app such as Telegram keeps can come first; show and save to one that takes edits.
+                    val typeColumn = cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_TYPE)
+                    val types = ArrayList<String?>()
+                    while (cursor.moveToNext()) types.add(if (typeColumn >= 0) cursor.getString(typeColumn) else null)
+                    val editable = com.novadial.phone.helpers.AccountUtils.editableIndex(
+                        types,
+                        com.novadial.phone.helpers.AccountUtils.writableAccountTypes(),
+                        com.novadial.phone.helpers.AccountUtils.preferredAccountType(
+                            this@ContactDetailsActivity,
+                            config.defaultContactAccountType,
+                            config.hasDefaultContactAccount
+                        )
+                    )
+                    if (cursor.moveToPosition(editable)) {
                         val rawIdIdx = cursor.getColumnIndex(ContactsContract.RawContacts._ID)
                         if (rawIdIdx >= 0) {
                             rawContactId = cursor.getLong(rawIdIdx)
@@ -1130,8 +1143,10 @@ class ContactDetailsActivity : SimpleActivity() {
 
                 // Retrieve all RawContact IDs associated with this aggregate contactId
                 val rawContactIds = ArrayList<Long>()
+                val writableRawIds = ArrayList<Long>()
+                val writable = com.novadial.phone.helpers.AccountUtils.writableAccountTypes()
                 val rawUri = ContactsContract.RawContacts.CONTENT_URI
-                val rawProjection = arrayOf(ContactsContract.RawContacts._ID)
+                val rawProjection = arrayOf(ContactsContract.RawContacts._ID, ContactsContract.RawContacts.ACCOUNT_TYPE)
                 val rawSelection = "${ContactsContract.RawContacts.CONTACT_ID} = ?"
                 val rawArgs = arrayOf(contactId.toString())
                 contentResolver.query(rawUri, rawProjection, rawSelection, rawArgs, RAW_CONTACTS_ORDER)?.use { cursor ->
@@ -1139,17 +1154,25 @@ class ContactDetailsActivity : SimpleActivity() {
                     while (cursor.moveToNext()) {
                         if (idIdx >= 0) {
                             rawContactIds.add(cursor.getLong(idIdx))
+                            if (com.novadial.phone.helpers.AccountUtils.isWritable(cursor.getString(1), writable)) {
+                                writableRawIds.add(cursor.getLong(idIdx))
+                            }
                         }
                     }
                 }
                 if (rawContactIds.isEmpty() && targetRawId != -1L) {
                     rawContactIds.add(targetRawId)
                 }
-                val primaryRawId = rawContactIds.firstOrNull() ?: targetRawId
+                // New details go to the copy shown in the editor, never to one an app such as Telegram keeps.
+                val primaryRawId = targetRawId.takeIf { it in rawContactIds }
+                    ?: writableRawIds.firstOrNull()
+                    ?: rawContactIds.firstOrNull()
+                    ?: targetRawId
 
-                // 0. Update Account parameters if provided
+                // 0. Update Account parameters if provided. An app's copy keeps its account: moving it
+                // would upload the app's entries as a new contact.
                 if (!accountName.isNullOrEmpty() || !accountType.isNullOrEmpty()) {
-                    for (rId in rawContactIds) {
+                    for (rId in writableRawIds) {
                         val accountUpdateBuilder = ContentProviderOperation.newUpdate(ContactsContract.RawContacts.CONTENT_URI)
                             .withSelection("${ContactsContract.RawContacts._ID}=?", arrayOf(rId.toString()))
                         if (!accountName.isNullOrBlank()) {
