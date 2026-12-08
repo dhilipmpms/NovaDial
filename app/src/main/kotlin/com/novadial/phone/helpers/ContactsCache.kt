@@ -8,6 +8,7 @@ import android.provider.ContactsContract
 import android.util.Log
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.commons.extensions.getMyContactsCursor
+import org.fossify.commons.extensions.getVisibleContactSources
 import org.fossify.commons.extensions.hasPermission
 import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.MyContactsContentProvider
@@ -69,6 +70,17 @@ object ContactsCache {
                 callback(deduplicated.toMutableList())
             }
         }
+    }
+
+    /**
+     * The contacts from the accounts ticked in the contact filter. The cache holds every contact
+     * (Recents and the in-call screen still need every name), so the Contacts and Favorites tabs
+     * filter here; loading with getAll = true skipped the filter, so unticking accounts did nothing.
+     */
+    fun visibleOnly(context: Context, contacts: List<Contact>): List<Contact> {
+        if (context.baseConfig.ignoredContactSources.isEmpty()) return contacts
+        val visible = context.getVisibleContactSources().toHashSet()
+        return contacts.filter { it.source in visible }
     }
 
     fun mergeAndDeduplicateContacts(rawList: List<Contact>): ArrayList<Contact> {
