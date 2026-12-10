@@ -263,6 +263,11 @@ class CallNotificationManager(private val context: Context) {
             }
             .setChannelId(channelId)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            // The custom layout below is only what the phone draws. Watches (Garmin, Wear OS),
+            // car displays and other notification readers get the title and text, and showed the
+            // app's name instead of the caller when these were missing.
+            .setContentTitle(callerName)
+            .setContentText(context.getString(contentTextId))
 
         // CallStyle is what the system ranks at the top of the notification shade
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.config.useSystemCallNotification) {
