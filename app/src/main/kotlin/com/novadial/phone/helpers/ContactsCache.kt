@@ -8,6 +8,7 @@ import android.provider.ContactsContract
 import android.util.Log
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.commons.extensions.getMyContactsCursor
+import org.fossify.commons.extensions.getVisibleContactSources
 import org.fossify.commons.extensions.hasPermission
 import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.MyContactsContentProvider
@@ -69,6 +70,42 @@ object ContactsCache {
                 callback(deduplicated.toMutableList())
             }
         }
+    }
+
+    /**
+     * The contacts from the accounts ticked in the contact filter. The cache holds every contact
+     * (Recents and the in-call screen still need every name), so the Contacts and Favorites tabs
+     * filter here; loading with getAll = true skipped the filter, so unticking accounts did nothing.
+     *
+     * A contact joined from several accounts (a CardDAV card and a messaging app) shows when any of
+     * them is ticked: the merged contact keeps only one account's name, which may be the unticked one.
+     */
+    fun visibleOnly(context: Context, contacts: List<Contact>): List<Contact> {
+        if (context.baseConfig.ignoredContactSources.isEmpty()) return contacts
+        val visible = context.getVisibleContactSources().toHashSet()
+        val sources = accountsByContact(context)
+        return contacts.filter { contact ->
+            contact.source in visible || sources[contact.contactId].orEmpty().any { it in visible }
+        }
+    }
+
+    /** Each contact's accounts, by name, as the contact filter names them. */
+    private fun accountsByContact(context: Context): Map<Int, Set<String>> {
+        val result = HashMap<Int, MutableSet<String>>()
+        val projection = arrayOf(ContactsContract.RawContacts.CONTACT_ID, ContactsContract.RawContacts.ACCOUNT_NAME)
+        try {
+            context.contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI, projection, "${ContactsContract.RawContacts.DELETED} = 0", null, null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(1) ?: continue
+                    result.getOrPut(cursor.getInt(0)) { HashSet() }.add(name)
+                }
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Can't read contact accounts", e)
+        }
+        return result
     }
 
     fun mergeAndDeduplicateContacts(rawList: List<Contact>): ArrayList<Contact> {

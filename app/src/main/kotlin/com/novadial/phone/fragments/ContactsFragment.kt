@@ -91,7 +91,7 @@ class ContactsFragment(context: Context, attributeSet: AttributeSet) : MyViewPag
 
     override fun refreshItems(invalidate: Boolean, callback: (() -> Unit)?) {
         com.novadial.phone.helpers.ContactsCache.getContacts(context, forceRefresh = invalidate) { contacts ->
-            allContacts = ArrayList(contacts)
+            allContacts = ArrayList(com.novadial.phone.helpers.ContactsCache.visibleOnly(context, contacts))
             (activity as? MainActivity)?.cacheContacts()
 
             activity?.runOnUiThread {
