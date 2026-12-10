@@ -1,5 +1,7 @@
 package com.novadial.phone.services
 
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -17,6 +19,7 @@ import com.novadial.phone.helpers.CallManager
 import com.novadial.phone.helpers.CallManagerListener
 import com.novadial.phone.helpers.CallNotificationManager
 import com.novadial.phone.helpers.ContactsCache
+import com.novadial.phone.helpers.MissedCallNotifier
 import com.novadial.phone.helpers.NoCall
 import com.novadial.phone.helpers.RingtoneVolumeHelper
 import com.novadial.phone.models.AudioRoute
@@ -24,6 +27,8 @@ import com.novadial.phone.models.Events
 import org.greenrobot.eventbus.EventBus
 import com.novadial.phone.helpers.CallLogWatcher
 import com.novadial.phone.helpers.RecentsHelper
+
+private const val MISSED_CALL_RECHECK_DELAY_MS = 3000L
 
 class CallService : InCallService() {
     private val callNotificationManager by lazy { CallNotificationManager(this) }
@@ -140,6 +145,14 @@ class CallService : InCallService() {
         }
 
         CallManager.onCallRemoved(call)
+
+        // Calling someone back (or answering their next call) deals with their missed calls. The
+        // call is logged a moment after it ends, so re-check the missed-call notification then.
+        val appContext = applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({
+            MissedCallNotifier.refreshIfShowing(appContext)
+        }, MISSED_CALL_RECHECK_DELAY_MS)
+
         if (CallManager.getPhoneState() == NoCall) {
             CallManager.inCallService = null
             callNotificationManager.cancelNotification()
