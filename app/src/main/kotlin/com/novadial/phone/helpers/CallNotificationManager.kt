@@ -146,7 +146,10 @@ class CallNotificationManager(private val context: Context) {
         // No heads-up while the full-screen call screen is showing or the user chose it over the notification.
         val isHighPriority = callState == Call.STATE_RINGING && activeOrHeldCall == null &&
             lowPriorityCallKey != callKey && !CallActivity.isInForeground
-        val shouldAttachFsi = isHighPriority && postedFullScreenIntentCallKey != callKey && !CallActivity.isInForeground
+        // Every update of a ringing call keeps the full-screen intent: Android keeps a heads-up pinned
+        // only while its notification has one. Updates after the first are posted "alert once" (see
+        // schedulePost), so they do not launch the call screen again.
+        val shouldAttachFsi = isHighPriority && !CallActivity.isInForeground
         val channelId = if (isHighPriority) "simple_dialer_call_high_priority" else "simple_dialer_call"
         createNotificationChannel(isHighPriority, channelId)
 
@@ -336,8 +339,10 @@ class CallNotificationManager(private val context: Context) {
                 if (token != currentSessionToken || CallManager.getPhoneState() == NoCall) return@Runnable
                 if (fullScreenCallKey != null) {
                     if (postedFullScreenIntentCallKey == fullScreenCallKey) {
-                        // Already launched for this ringing call: never repeat it in a later update.
-                        notification.fullScreenIntent = null
+                        // Already launched for this ringing call: an update must not launch it again.
+                        // Removing the intent instead let Android hide the heads-up after a few
+                        // seconds while the phone was still ringing.
+                        notification.flags = notification.flags or Notification.FLAG_ONLY_ALERT_ONCE
                     } else {
                         postedFullScreenIntentCallKey = fullScreenCallKey
                     }
