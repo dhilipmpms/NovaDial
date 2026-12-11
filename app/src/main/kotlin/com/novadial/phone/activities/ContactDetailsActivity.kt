@@ -11,6 +11,10 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
@@ -22,17 +26,25 @@ import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Spinner
+import android.widget.TextView
+import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.bumptech.glide.Glide
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import java.io.File
+import org.fossify.commons.dialogs.ConfirmationAdvancedDialog
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.adjustAlpha
 import org.fossify.commons.extensions.adjustForContrast
@@ -1118,12 +1130,95 @@ class ContactDetailsActivity : SimpleActivity() {
                 editDialog?.dismiss()
             }
 
-            getAlertDialogBuilder().apply {
+            getAlertDialogBuilder()
+                .setPositiveButton(org.fossify.commons.R.string.save, null)
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .apply {
                 setupDialogStuff(dialogBinding.root, this) { alertDialog ->
                     editDialog = alertDialog
+                    // Set here so a save that fails validation does not close the dialog.
+                    alertDialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                        .setOnClickListener { dialogBinding.saveContactButton.performClick() }
+                    alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                        .setOnClickListener { dialogBinding.cancelEditButton.performClick() }
+                    // Shrink above the keyboard, and never drop typed changes on a back swipe or stray tap.
+                    keepAboveKeyboard(alertDialog)
+                    fitBackgroundToContent(alertDialog, dialogBgColor)
+                    alertDialog.setCanceledOnTouchOutside(false)
+                    var openedState = ""
+                    dialogBinding.root.post { openedState = editDialogState(dialogBinding.root) }
+                    alertDialog.onBackPressedDispatcher.addCallback(alertDialog) {
+                        if (editDialogState(dialogBinding.root) == openedState) {
+                            dialogBinding.cancelEditButton.performClick()
+                        } else {
+                            ConfirmationAdvancedDialog(
+                                this@ContactDetailsActivity,
+                                messageId = org.fossify.commons.R.string.save_before_closing,
+                                positive = org.fossify.commons.R.string.save,
+                                negative = org.fossify.commons.R.string.discard
+                            ) { save ->
+                                val form = dialogBinding
+                                val button = if (save) form.saveContactButton else form.cancelEditButton
+                                button.performClick()
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Keeps the edit dialog, and so its Save and Cancel buttons, above the keyboard. The dialog
+     * shrinks for the keyboard, but sized to its content it kept the smaller height after the
+     * keyboard closed, cutting the buttons off, so it is measured again when the keyboard hides.
+     */
+    private fun keepAboveKeyboard(dialog: AlertDialog) {
+        val window = dialog.window ?: return
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val decor = window.decorView
+        var keyboardShown = false
+        decor.viewTreeObserver.addOnGlobalLayoutListener {
+            val shown = ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (keyboardShown && !shown) {
+                decor.post { window.setLayout(window.attributes.width, WindowManager.LayoutParams.WRAP_CONTENT) }
+            }
+            keyboardShown = shown
+        }
+    }
+
+    /**
+     * Draws the dialog's rounded box behind its content only, in the form's colour. The dialog's
+     * own background filled its whole window, which with the keyboard up can reach below the
+     * buttons, so it showed as empty space there, and in a different grey from the form.
+     */
+    private fun fitBackgroundToContent(dialog: AlertDialog, color: Int) {
+        val window = dialog.window ?: return
+        val dialogBackground = window.decorView.background ?: return
+        val insets = Rect().also { dialogBackground.getPadding(it) }
+        val shape = (dialogBackground as? InsetDrawable)?.drawable as? MaterialShapeDrawable
+        val radius = shape?.topLeftCornerResolvedSize ?: (DIALOG_CORNER_RADIUS_DP * resources.displayMetrics.density)
+        val transparent = ColorDrawable(Color.TRANSPARENT)
+        window.setBackgroundDrawable(InsetDrawable(transparent, insets.left, insets.top, insets.right, insets.bottom))
+        dialog.findViewById<View>(androidx.appcompat.R.id.parentPanel)?.apply {
+            background = GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = radius
+            }
+            clipToOutline = true // the form's own square background would cover the round corners
+        }
+    }
+
+    /** Everything the edit dialog shows, to tell whether anything was changed before closing it. */
+    private fun editDialogState(root: View): String {
+        val parts = ArrayList<String>()
+        fun walk(view: View) {
+            if (view is TextView) parts.add(view.text.toString())
+            if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
+        }
+        walk(root)
+        parts.add("$selectedPhotoUri|$isPhotoRemoved|$selectedCallerBgUri")
+        return parts.joinToString("\u0000")
     }
 
     private fun showLocalSaveBlockedDialog(cloudAccountName: String) {
@@ -2016,3 +2111,6 @@ class ContactDetailsActivity : SimpleActivity() {
         private const val REQUEST_CODE_PICK_CALL_SCREEN_BG = 1006
     }
 }
+
+// Material 3 dialogs round their corners by 28dp; used when the dialog's own shape can't be read.
+private const val DIALOG_CORNER_RADIUS_DP = 28f
