@@ -1,77 +1,55 @@
 package com.novadial.phone.helpers
 
-import com.novadial.phone.helpers.AccountUtils.ContactAccount
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountUtilsTest {
 
-    private val accounts = listOf(
-        ContactAccount("", "", "Device storage (Local)"),
-        ContactAccount("a@example.com", "com.google", "Google (a@example.com)"),
-        ContactAccount("b@example.com", "com.google", "Google (b@example.com)")
-    )
+    private val writable = setOf("com.google", "bitfire.at.davdroid")
 
     @Test
-    fun `matches saved account by name and type`() {
-        assertEquals(2, AccountUtils.indexOfAccount(accounts, "b@example.com", "com.google"))
+    fun `an app's copy is skipped for the one that takes edits`() {
+        assertEquals(1, AccountUtils.editableIndex(listOf("org.telegram.messenger", "bitfire.at.davdroid"), writable))
+        val types = listOf("org.telegram.messenger", "com.whatsapp", "com.google")
+        assertEquals(2, AccountUtils.editableIndex(types, writable))
     }
 
     @Test
-    fun `empty saved account selects device storage`() {
-        assertEquals(0, AccountUtils.indexOfAccount(accounts, "", ""))
+    fun `the usual first copy is kept when it takes edits`() {
+        assertEquals(0, AccountUtils.editableIndex(listOf("bitfire.at.davdroid", "org.telegram.messenger"), writable))
+        assertEquals(0, AccountUtils.editableIndex(listOf(null, "org.telegram.messenger"), writable))
     }
 
     @Test
-    fun `account removed from device falls back to device storage`() {
-        assertEquals(0, AccountUtils.indexOfAccount(accounts, "gone@example.com", "com.google"))
+    fun `a contact only an app holds still opens`() {
+        assertEquals(0, AccountUtils.editableIndex(listOf("org.telegram.messenger"), writable))
+        assertEquals(0, AccountUtils.editableIndex(emptyList(), writable))
     }
 
     @Test
-    fun `same name with different type does not match`() {
-        assertEquals(0, AccountUtils.indexOfAccount(accounts, "a@example.com", "com.other"))
+    fun `Telegram never takes edits, even though its adapter says it uploads`() {
+        val withTelegram = writable + "org.telegram.messenger"
+        assertFalse(AccountUtils.isWritable("org.telegram.messenger", withTelegram))
+        val types = listOf("org.telegram.messenger", "bitfire.at.davdroid")
+        assertEquals(1, AccountUtils.editableIndex(types, withTelegram))
     }
 
     @Test
-    fun `null and Samsung phone-local accounts are device storage`() {
-        assertEquals(true, AccountUtils.isDeviceStorage(""))
-        assertEquals(true, AccountUtils.isDeviceStorage("vnd.sec.contact.phone"))
-        assertEquals(false, AccountUtils.isDeviceStorage("com.google"))
+    fun `the default account's copy is preferred`() {
+        val types = listOf("com.google", "bitfire.at.davdroid")
+        assertEquals(1, AccountUtils.editableIndex(types, writable, "bitfire.at.davdroid"))
+        assertEquals(0, AccountUtils.editableIndex(types, writable, "com.example.missing"))
+        val telegramFirst = listOf("org.telegram.messenger", "com.google")
+        assertEquals(1, AccountUtils.editableIndex(telegramFirst, writable, "org.telegram.messenger"))
     }
 
     @Test
-    fun `new contact follows cloud system default when user never chose an account`() {
-        assertEquals(2, AccountUtils.indexForNewContact(accounts, "", "", false, "b@example.com", "com.google"))
-    }
-
-    @Test
-    fun `new contact keeps device storage the user chose even with a cloud system default`() {
-        assertEquals(0, AccountUtils.indexForNewContact(accounts, "", "", true, "b@example.com", "com.google"))
-    }
-
-    @Test
-    fun `new contact uses saved choice when there is no cloud system default`() {
-        assertEquals(1, AccountUtils.indexForNewContact(accounts, "a@example.com", "com.google", false, null, null))
-        assertEquals(0, AccountUtils.indexForNewContact(accounts, "", "", false, null, null))
-    }
-
-    @Test
-    fun `device storage and SIM are the accounts a cloud default blocks`() {
-        assertEquals(true, AccountUtils.isLocalOrSim(accounts[0]))
-        assertEquals(true, AccountUtils.isLocalOrSim(ContactAccount("SIM1", "com.android.sim", "SIM Card (SIM1)")))
-        assertEquals(false, AccountUtils.isLocalOrSim(accounts[1]))
-    }
-
-    @Test
-    fun `withAccount leaves list unchanged when account is already listed`() {
-        assertEquals(accounts, AccountUtils.withAccount(accounts, "a@example.com", "com.google"))
-    }
-
-    @Test
-    fun `withAccount appends an account that is not selectable so it can be shown`() {
-        val result = AccountUtils.withAccount(accounts, "+15550001", "com.whatsapp")
-        assertEquals(4, result.size)
-        assertEquals(3, AccountUtils.indexOfAccount(result, "+15550001", "com.whatsapp"))
-        assertEquals("+15550001 (com.whatsapp)", result[3].label)
+    fun `device storage and SIM take edits, apps do not`() {
+        assertTrue(AccountUtils.isWritable(null, writable))
+        assertTrue(AccountUtils.isWritable("vnd.sec.contact.phone", writable))
+        assertTrue(AccountUtils.isWritable("com.android.sim", writable))
+        assertFalse(AccountUtils.isWritable("org.telegram.messenger", writable))
     }
 }
