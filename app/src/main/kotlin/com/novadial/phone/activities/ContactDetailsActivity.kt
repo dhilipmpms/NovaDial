@@ -71,6 +71,9 @@ import com.novadial.phone.models.Events
 import org.greenrobot.eventbus.EventBus
 import java.io.ByteArrayOutputStream
 
+private const val FAVORITE_STAR_COLOR = 0xFFFFC107.toInt()
+private const val NOT_FAVORITE_STAR_ALPHA = 0.6f
+
 class ContactDetailsActivity : SimpleActivity() {
     private val binding by viewBinding(ActivityContactDetailsBinding::inflate)
     private var contactId: Long = -1L
@@ -286,12 +289,23 @@ class ContactDetailsActivity : SimpleActivity() {
         loadContactData()
     }
 
+    /**
+     * The star is in this screen's own toolbar, which invalidateOptionsMenu() does not redraw, so
+     * it is updated here: yellow and filled for a favourite, a grey outline otherwise.
+     */
+    private fun updateFavoriteIcon(menu: Menu = binding.contactDetailsToolbar.menu) {
+        val item = menu.findItem(R.id.action_favorite) ?: return
+        item.setIcon(
+            if (isFavorite) R.drawable.ic_star_vector else org.fossify.commons.R.drawable.ic_star_outline_vector
+        )
+        val color = if (isFavorite) FAVORITE_STAR_COLOR else getProperTextColor().adjustAlpha(NOT_FAVORITE_STAR_ALPHA)
+        item.icon?.mutate()?.applyColorFilter(color)
+    }
+
     private fun setupToolbarMenu() {
         binding.contactDetailsToolbar.menu.clear()
         binding.contactDetailsToolbar.inflateMenu(R.menu.menu_contact_details)
-        val favoriteItem = binding.contactDetailsToolbar.menu.findItem(R.id.action_favorite)
-        favoriteItem?.setIcon(if (isFavorite) R.drawable.ic_star_vector else R.drawable.ic_star_outline)
-        favoriteItem?.icon?.applyColorFilter(getProperTextColor())
+        updateFavoriteIcon()
         binding.contactDetailsToolbar.menu.findItem(R.id.action_edit)?.icon?.applyColorFilter(getProperTextColor())
 
         binding.contactDetailsToolbar.setOnMenuItemClickListener { menuItem ->
@@ -301,9 +315,7 @@ class ContactDetailsActivity : SimpleActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_contact_details, menu)
-        val favoriteItem = menu.findItem(R.id.action_favorite)
-        favoriteItem?.setIcon(if (isFavorite) R.drawable.ic_star_vector else R.drawable.ic_star_outline)
-        favoriteItem?.icon?.applyColorFilter(getProperTextColor())
+        updateFavoriteIcon(menu)
         menu.findItem(R.id.action_edit)?.icon?.applyColorFilter(getProperTextColor())
         return true
     }
@@ -610,6 +622,7 @@ class ContactDetailsActivity : SimpleActivity() {
         isContactLoaded = true
         binding.progressIndicator.beGone()
         invalidateOptionsMenu()
+        updateFavoriteIcon()
 
         // Editing, ringtone and call screen background only work on system provider contacts.
         listOf(binding.editContactRow, binding.divider1, binding.customRingtoneRow, binding.divider2, binding.callScreenBgRow)
@@ -726,6 +739,7 @@ class ContactDetailsActivity : SimpleActivity() {
                 ContactsCache.invalidate()
                 runOnUiThread {
                     invalidateOptionsMenu()
+                    updateFavoriteIcon()
                     toast(if (isFavorite) "Added to favorites" else "Removed from favorites")
                 }
             } catch (e: Exception) {
