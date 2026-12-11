@@ -15,6 +15,11 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Nickname
+import android.provider.ContactsContract.CommonDataKinds.Note
+import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
+import android.provider.ContactsContract.Data
 import android.provider.MediaStore
 import android.telecom.VideoProfile
 import android.util.TypedValue
@@ -40,6 +45,7 @@ import org.fossify.commons.extensions.applyColorFilter
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beVisible
+import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.formatPhoneNumber
 import org.fossify.commons.extensions.getAlertDialogBuilder
 import org.fossify.commons.extensions.getContrastColor
@@ -60,13 +66,17 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import com.novadial.phone.R
 import com.novadial.phone.databinding.ActivityContactDetailsBinding
 import com.novadial.phone.databinding.DialogEditContactBinding
+import com.novadial.phone.databinding.ItemContactEmailBinding
 import com.novadial.phone.databinding.ItemContactPhoneNumberBinding
+import com.novadial.phone.databinding.ItemEditEmailBinding
 import com.novadial.phone.databinding.ItemEditPhoneNumberBinding
 import com.novadial.phone.extensions.config
 import com.novadial.phone.extensions.getFormattedContactName
 import com.novadial.phone.extensions.getNameToDisplay
 import com.novadial.phone.extensions.startCallWithConfirmationCheck
 import com.novadial.phone.helpers.ContactsCache
+import com.novadial.phone.helpers.DetailEdits
+import com.novadial.phone.helpers.DetailRow
 import com.novadial.phone.models.Events
 import org.greenrobot.eventbus.EventBus
 import java.io.ByteArrayOutputStream
@@ -98,6 +108,16 @@ class ContactDetailsActivity : SimpleActivity() {
     private var prefillPhone = ""
 
     private val phoneNumbersList = ArrayList<PhoneNumberData>()
+
+    // Emails, nickname, address and notes as stored, so the editor shows them and a save changes only
+    // what was edited (see DetailEdits).
+    private var emailRows: List<DetailRow> = emptyList()
+    private var nicknameRow: DetailRow? = null
+    private var addressRow: DetailRow? = null
+    private var noteRow: DetailRow? = null
+
+    /** An email row in the editor; [dataIds] is empty for one being added. */
+    private class EmailEdit(val dataIds: List<Long>, var value: String, var type: Int, var label: String)
 
     data class PhoneNumberData(
         val dataId: Long = -1L,
@@ -225,6 +245,7 @@ class ContactDetailsActivity : SimpleActivity() {
             resources.getColor(R.color.nova_card, theme)
         }
         binding.phoneNumbersCard.backgroundTintList = ColorStateList.valueOf(cardBgColor)
+        binding.emailsCard.backgroundTintList = ColorStateList.valueOf(cardBgColor)
         binding.socialAppsCard.backgroundTintList = ColorStateList.valueOf(cardBgColor)
         binding.contactSettingsCard.backgroundTintList = ColorStateList.valueOf(cardBgColor)
 
@@ -593,6 +614,9 @@ class ContactDetailsActivity : SimpleActivity() {
                     }
                 }
 
+                // 5. Emails, nickname, address and notes
+                loadDetailRows()
+
                 runOnUiThread {
                     // An older load finishing after a newer one started must not unlock the editor.
                     if (generation == loadGeneration) bindUI()
@@ -660,12 +684,133 @@ class ContactDetailsActivity : SimpleActivity() {
             }
         }
 
+        bindEmails()
         updateRingtoneSubtitle()
         updateCallScreenBgSubtitle()
 
         if (autoEditPending || (isNewContact && contactId == -1L)) {
             autoEditPending = false
             showEditContactDialog()
+        }
+    }
+
+    private fun loadDetailRows() {
+        val kinds = listOf(
+            Email.CONTENT_ITEM_TYPE,
+            Nickname.CONTENT_ITEM_TYPE,
+            StructuredPostal.CONTENT_ITEM_TYPE,
+            Note.CONTENT_ITEM_TYPE
+        )
+        val found = kinds.associateWith { ArrayList<Pair<Long, DetailRow>>() }
+        // DATA1 is the value, DATA2 the type and DATA3 the custom label for all four kinds.
+        val projection = arrayOf(Data._ID, Data.MIMETYPE, Data.DATA1, Data.DATA2, Data.DATA3)
+        val selection = "${Data.CONTACT_ID} = ? AND ${Data.MIMETYPE} IN (${kinds.joinToString { "?" }})"
+        val args = arrayOf(contactId.toString()) + kinds
+        val order = "${Data.IS_PRIMARY} DESC, ${Data._ID}"
+        contentResolver.query(Data.CONTENT_URI, projection, selection, args, order)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val row = DetailRow(
+                    dataIds = emptyList(),
+                    value = cursor.getString(2) ?: "",
+                    type = if (cursor.isNull(3)) 0 else cursor.getInt(3),
+                    label = cursor.getString(4) ?: ""
+                )
+                found[cursor.getString(1)]?.add(cursor.getLong(0) to row)
+            }
+        }
+        emailRows = DetailEdits.group(found.getValue(Email.CONTENT_ITEM_TYPE))
+        nicknameRow = DetailEdits.group(found.getValue(Nickname.CONTENT_ITEM_TYPE)).firstOrNull()
+        addressRow = DetailEdits.group(found.getValue(StructuredPostal.CONTENT_ITEM_TYPE)).firstOrNull()
+        noteRow = DetailEdits.group(found.getValue(Note.CONTENT_ITEM_TYPE)).firstOrNull()
+    }
+
+    private fun bindEmails() {
+        binding.emailsContainer.removeAllViews()
+        binding.emailsCard.beVisibleIf(emailRows.isNotEmpty())
+        if (emailRows.isEmpty()) return
+        val cardBgColor = if (config.novaAmoledBlack) {
+            Color.parseColor("#151515")
+        } else {
+            resources.getColor(R.color.nova_card, theme)
+        }
+        val cardTextColor = cardBgColor.getContrastColor()
+        val accentColor = getNovaAccentColor().adjustForContrast(cardBgColor)
+        for (row in emailRows) {
+            val itemBinding = ItemContactEmailBinding.inflate(layoutInflater, binding.emailsContainer, false)
+            itemBinding.emailText.text = row.value
+            itemBinding.emailText.setTextColor(cardTextColor)
+            itemBinding.emailTypeText.text = getEmailTypeName(row.type, row.label)
+            itemBinding.emailTypeText.setTextColor(cardTextColor.adjustAlpha(0.7f))
+            itemBinding.emailSendIcon.applyColorFilter(accentColor)
+            itemBinding.emailSendIcon.setOnClickListener { sendEmailTo(row.value) }
+            binding.emailsContainer.addView(itemBinding.root)
+        }
+    }
+
+    private fun sendEmailTo(address: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)))
+        } catch (e: ActivityNotFoundException) {
+            toast(R.string.no_app_found)
+        }
+    }
+
+    // Custom labels are kept as written ("Home1"); "INTERNET" only says it is an email address.
+    private fun getEmailTypeName(type: Int, label: String): String = when (type) {
+        Email.TYPE_HOME -> getString(R.string.home)
+        Email.TYPE_WORK -> getString(R.string.work)
+        Email.TYPE_OTHER -> getString(R.string.other)
+        Email.TYPE_MOBILE -> getString(R.string.mobile)
+        else -> label.takeIf { it.isNotBlank() && !it.equals("INTERNET", ignoreCase = true) }
+            ?: getString(R.string.email)
+    }
+
+    /** Applies [plan] for one kind of detail; new values go to [rawId]. */
+    private fun addDetailOps(
+        ops: ArrayList<ContentProviderOperation>,
+        rawId: Long,
+        mimeType: String,
+        plan: List<DetailEdits.Op>
+    ) {
+        val hasType = mimeType != Note.CONTENT_ITEM_TYPE
+        fun ContentProviderOperation.Builder.withDetail(value: String, type: Int, label: String) = apply {
+            withValue(Data.DATA1, value)
+            if (hasType) {
+                withValue(Data.DATA2, type)
+                withValue(Data.DATA3, if (type == 0) label else null)
+            }
+            if (mimeType == StructuredPostal.CONTENT_ITEM_TYPE) {
+                // The address is edited as one line: clear the parts so the provider rebuilds them
+                // from it instead of keeping the old street and city.
+                listOf(
+                    StructuredPostal.STREET, StructuredPostal.POBOX, StructuredPostal.NEIGHBORHOOD,
+                    StructuredPostal.CITY, StructuredPostal.REGION, StructuredPostal.POSTCODE, StructuredPostal.COUNTRY
+                ).forEach { withValue(it, null) }
+            }
+        }
+        for (op in plan) {
+            when (op) {
+                is DetailEdits.Op.Update -> op.dataIds.forEach { id ->
+                    ops.add(
+                        ContentProviderOperation.newUpdate(Data.CONTENT_URI)
+                            .withSelection("${Data._ID} = ?", arrayOf(id.toString()))
+                            .withDetail(op.value, op.type, op.label)
+                            .build()
+                    )
+                }
+                is DetailEdits.Op.Delete -> ops.add(
+                    ContentProviderOperation.newDelete(Data.CONTENT_URI)
+                        .withSelection("${Data._ID} IN (${op.dataIds.joinToString()})", null)
+                        .build()
+                )
+                is DetailEdits.Op.Insert -> ops.add(
+                    ContentProviderOperation.newInsert(Data.CONTENT_URI)
+                        .withValue(Data.RAW_CONTACT_ID, rawId)
+                        .withValue(Data.MIMETYPE, mimeType)
+                        .withDetail(op.value, op.type, op.label)
+                        .build()
+                )
+            }
         }
     }
 
@@ -905,6 +1050,8 @@ class ContactDetailsActivity : SimpleActivity() {
             dialogBinding.accountHeader.setTextColor(dialogAccentColor)
             dialogBinding.phoneNumbersHeader.setTextColor(dialogAccentColor)
             dialogBinding.detailsHeader.setTextColor(dialogAccentColor)
+            dialogBinding.emailsHeader.setTextColor(dialogAccentColor)
+            dialogBinding.addEmailButton.setTextColor(dialogAccentColor)
             dialogBinding.changePhotoButton.setTextColor(dialogAccentColor)
             dialogBinding.changeCallerBgButton.setTextColor(dialogAccentColor)
             dialogBinding.addPhoneNumberButton.setTextColor(dialogAccentColor)
@@ -914,7 +1061,6 @@ class ContactDetailsActivity : SimpleActivity() {
                 dialogBinding.editMiddleName,
                 dialogBinding.editSurname,
                 dialogBinding.editNickname,
-                dialogBinding.editEmail,
                 dialogBinding.editAddress,
                 dialogBinding.editNotes
             )
@@ -1048,6 +1194,83 @@ class ContactDetailsActivity : SimpleActivity() {
                 rebuildEditPhoneRows()
             }
 
+            // Emails: every one the contact has, each with its own type or custom label.
+            val isExisting = contactId != -1L
+            val editEmailList = ArrayList<EmailEdit>()
+            if (isExisting) emailRows.forEach { editEmailList.add(EmailEdit(it.dataIds, it.value, it.type, it.label)) }
+            if (editEmailList.isEmpty()) editEmailList.add(EmailEdit(emptyList(), "", Email.TYPE_HOME, ""))
+
+            fun collectEditEmails() {
+                for (i in 0 until dialogBinding.editEmailsContainer.childCount) {
+                    val rowBinding = ItemEditEmailBinding.bind(dialogBinding.editEmailsContainer.getChildAt(i))
+                    if (i < editEmailList.size) {
+                        editEmailList[i].value = rowBinding.editEmailAddress.text.toString().trim()
+                    }
+                }
+            }
+
+            fun rebuildEditEmailRows() {
+                dialogBinding.editEmailsContainer.removeAllViews()
+                for ((index, emailEdit) in editEmailList.withIndex()) {
+                    val container = dialogBinding.editEmailsContainer
+                    val rowBinding = ItemEditEmailBinding.inflate(layoutInflater, container, false)
+                    rowBinding.editEmailAddress.setText(emailEdit.value)
+                    rowBinding.editEmailAddress.setTextColor(dialogTextColor)
+                    rowBinding.editEmailAddress.setHintTextColor(dialogHintColor)
+
+                    // The standard types, plus the row's own custom label or Mobile so it is kept as is.
+                    val options = arrayListOf(
+                        Email.TYPE_HOME to "", Email.TYPE_WORK to "", Email.TYPE_OTHER to ""
+                    )
+                    if (emailEdit.type == 0 || emailEdit.type == Email.TYPE_MOBILE) {
+                        options.add(emailEdit.type to emailEdit.label)
+                    }
+                    rowBinding.editEmailTypeSpinner.adapter = ArrayAdapter(
+                        this,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        options.map { getEmailTypeName(it.first, it.second) }
+                    )
+                    rowBinding.editEmailTypeSpinner.setSelection(
+                        options.indexOfFirst {
+                            it.first == emailEdit.type && (it.first != 0 || it.second == emailEdit.label)
+                        }.coerceAtLeast(0)
+                    )
+                    val listener = object : AdapterView.OnItemSelectedListener {
+                        override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                            emailEdit.type = options[pos].first
+                            emailEdit.label = options[pos].second
+                        }
+                        override fun onNothingSelected(parent: AdapterView<*>?) {}
+                    }
+                    rowBinding.editEmailTypeSpinner.onItemSelectedListener = listener
+
+                    rowBinding.removeEmailButton.setOnClickListener {
+                        collectEditEmails()
+                        if (editEmailList.size > 1) {
+                            editEmailList.removeAt(index)
+                        } else {
+                            editEmailList[0].value = ""
+                        }
+                        rebuildEditEmailRows()
+                    }
+                    dialogBinding.editEmailsContainer.addView(rowBinding.root)
+                }
+            }
+
+            rebuildEditEmailRows()
+
+            dialogBinding.addEmailButton.setOnClickListener {
+                collectEditEmails()
+                editEmailList.add(EmailEdit(emptyList(), "", Email.TYPE_HOME, ""))
+                rebuildEditEmailRows()
+            }
+
+            if (isExisting) {
+                dialogBinding.editNickname.setText(nicknameRow?.value.orEmpty())
+                dialogBinding.editAddress.setText(addressRow?.value.orEmpty())
+                dialogBinding.editNotes.setText(noteRow?.value.orEmpty())
+            }
+
             dialogBinding.cancelEditButton.setOnClickListener {
                 editDialog?.dismiss()
                 if (contactId == -1L) {
@@ -1100,19 +1323,20 @@ class ContactDetailsActivity : SimpleActivity() {
                 val accountType = selectedAccount?.type?.ifEmpty { null }
 
                 val nickname = dialogBinding.editNickname.text.toString().trim()
-                val email = dialogBinding.editEmail.text.toString().trim()
+                collectEditEmails()
+                val emails = editEmailList.map { DetailRow(it.dataIds, it.value, it.type, it.label) }
                 val address = dialogBinding.editAddress.text.toString().trim()
                 val notes = dialogBinding.editNotes.text.toString().trim()
 
                 if (contactId == -1L) {
                     saveNewContact(
                         newFirstName, newMiddleName, newSurname, editPhoneList, selectedPhotoUri,
-                        accountName, accountType, nickname, email, address, notes
+                        accountName, accountType, nickname, emails, address, notes
                     )
                 } else {
                     saveContactEdits(
                         newFirstName, newMiddleName, newSurname, editPhoneList, selectedPhotoUri,
-                        accountName, accountType, nickname, email, address, notes
+                        accountName, accountType, nickname, emails, address, notes
                     )
                 }
                 editDialog?.dismiss()
@@ -1150,7 +1374,7 @@ class ContactDetailsActivity : SimpleActivity() {
         accountName: String? = null,
         accountType: String? = null,
         nickname: String? = null,
-        email: String? = null,
+        emails: List<DetailRow> = emptyList(),
         address: String? = null,
         notes: String? = null
     ) {
@@ -1231,70 +1455,17 @@ class ContactDetailsActivity : SimpleActivity() {
                     ops.add(builder.build())
                 }
 
-                // Update Nickname if provided
-                if (!nickname.isNullOrBlank() && primaryRawId != -1L) {
-                    ops.add(
-                        ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
-                            .withSelection("${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(primaryRawId.toString(), ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE))
-                            .build()
-                    )
-                    ops.add(
-                        ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                            .withValue(ContactsContract.Data.RAW_CONTACT_ID, primaryRawId)
-                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.Nickname.NAME, nickname)
-                            .build()
-                    )
-                }
-
-                // Update Email if provided
-                if (!email.isNullOrBlank() && primaryRawId != -1L) {
-                    ops.add(
-                        ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
-                            .withSelection("${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(primaryRawId.toString(), ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE))
-                            .build()
-                    )
-                    ops.add(
-                        ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                            .withValue(ContactsContract.Data.RAW_CONTACT_ID, primaryRawId)
-                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email)
-                            .withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_HOME)
-                            .build()
-                    )
-                }
-
-                // Update Address if provided
-                if (!address.isNullOrBlank() && primaryRawId != -1L) {
-                    ops.add(
-                        ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
-                            .withSelection("${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(primaryRawId.toString(), ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE))
-                            .build()
-                    )
-                    ops.add(
-                        ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                            .withValue(ContactsContract.Data.RAW_CONTACT_ID, primaryRawId)
-                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS, address)
-                            .withValue(ContactsContract.CommonDataKinds.StructuredPostal.TYPE, ContactsContract.CommonDataKinds.StructuredPostal.TYPE_HOME)
-                            .build()
-                    )
-                }
-
-                // Update Notes if provided
-                if (!notes.isNullOrBlank() && primaryRawId != -1L) {
-                    ops.add(
-                        ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
-                            .withSelection("${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?", arrayOf(primaryRawId.toString(), ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE))
-                            .build()
-                    )
-                    ops.add(
-                        ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                            .withValue(ContactsContract.Data.RAW_CONTACT_ID, primaryRawId)
-                            .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.Note.NOTE, notes)
-                            .build()
-                    )
+                // Emails, nickname, address and notes: change only what was edited, keeping types and
+                // labels. Each used to be deleted and replaced by the typed text, losing the rest.
+                if (primaryRawId != -1L) {
+                    addDetailOps(ops, primaryRawId, Email.CONTENT_ITEM_TYPE, DetailEdits.planList(emailRows, emails))
+                    listOfNotNull(
+                        DetailEdits.planSingle(nicknameRow, nickname.orEmpty(), Nickname.TYPE_DEFAULT)
+                            ?.let { Nickname.CONTENT_ITEM_TYPE to it },
+                        DetailEdits.planSingle(addressRow, address.orEmpty(), StructuredPostal.TYPE_HOME)
+                            ?.let { StructuredPostal.CONTENT_ITEM_TYPE to it },
+                        DetailEdits.planSingle(noteRow, notes.orEmpty(), 0)?.let { Note.CONTENT_ITEM_TYPE to it }
+                    ).forEach { (mimeType, op) -> addDetailOps(ops, primaryRawId, mimeType, listOf(op)) }
                 }
 
                 // 2. Manage Phone Numbers (Update existing, Insert new, Delete removed)
@@ -1447,7 +1618,7 @@ class ContactDetailsActivity : SimpleActivity() {
         accountName: String? = null,
         accountType: String? = null,
         nickname: String? = null,
-        email: String? = null,
+        emails: List<DetailRow> = emptyList(),
         address: String? = null,
         notes: String? = null
     ) {
@@ -1492,13 +1663,17 @@ class ContactDetailsActivity : SimpleActivity() {
                     )
                 }
 
-                if (!email.isNullOrBlank()) {
+                for (email in emails.filter { it.value.isNotBlank() }) {
                     ops.add(
                         ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                             .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactInsertIndex)
                             .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
-                            .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email)
-                            .withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_HOME)
+                            .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email.value.trim())
+                            .withValue(ContactsContract.CommonDataKinds.Email.TYPE, email.type)
+                            .withValue(
+                                ContactsContract.CommonDataKinds.Email.LABEL,
+                                if (email.type == 0) email.label else null
+                            )
                             .build()
                     )
                 }
