@@ -67,6 +67,7 @@ class MainActivity : SimpleActivity() {
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
+    private var storedGroupSubsequentCalls = true
     var cachedContacts = ArrayList<Contact>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -156,6 +157,12 @@ class MainActivity : SimpleActivity() {
             getContactsFragment()?.startNameWithSurnameChanged(configStartNameWithSurname)
             getFavoritesFragment()?.startNameWithSurnameChanged(configStartNameWithSurname)
             storedStartNameWithSurname = config.startNameWithSurname
+        }
+
+        // Settings' "Group subsequent calls" switch changes how Recents lists calls.
+        if (storedGroupSubsequentCalls != config.groupSubsequentCalls) {
+            storedGroupSubsequentCalls = config.groupSubsequentCalls
+            getRecentsFragment()?.refreshItems(invalidate = true)
         }
 
         if (!binding.mainMenu.isSearchOpen) {
@@ -471,6 +478,7 @@ class MainActivity : SimpleActivity() {
         binding.mainTabsHolder.beGoneIf(binding.mainTabsHolder.tabCount == 1)
         storedShowTabs = config.showTabs
         storedStartNameWithSurname = config.startNameWithSurname
+        storedGroupSubsequentCalls = config.groupSubsequentCalls
     }
 
     private fun getTabIcon(position: Int): Drawable {
