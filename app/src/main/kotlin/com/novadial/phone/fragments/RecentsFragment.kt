@@ -101,7 +101,8 @@ class RecentsFragment(
             newlyAddedCalls.clear()
         }
 
-        if (allRecentCalls.isEmpty() && searchQuery.isNullOrEmpty()) {
+        // The cache holds the one-row-per-person list, so it is not shown while every call is listed.
+        if (groupCalls && allRecentCalls.isEmpty() && searchQuery.isNullOrEmpty()) {
             ensureBackgroundThread {
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_FOREGROUND)
@@ -288,7 +289,7 @@ class RecentsFragment(
         
         val merged = dbCalls.toMutableList()
         for (pending in pendingCalls) {
-            val existingGroupIndex = merged.indexOfFirst {
+            val existingGroupIndex = if (!groupCalls) -1 else merged.indexOfFirst {
                 recentsHelper.belongToSameGroup(it, pending)
             }
             if (existingGroupIndex != -1) {
@@ -326,7 +327,18 @@ class RecentsFragment(
         return callLog
     }
 
+    // Settings' "Group subsequent calls": one row per person with their latest call, or every call on its own row.
+    private val groupCalls: Boolean
+        get() = context?.config?.groupSubsequentCalls != false
+
     private fun getRecentCalls(callback: (List<CallLogItem>) -> Unit) {
+        if (!groupCalls) {
+            // Every call on its own row, newest first, under the same date headers.
+            recentsHelper.getRecentCalls(queryLimit = RecentsHelper.QUERY_LIMIT) { calls ->
+                callback(groupCallsByDate(calls))
+            }
+            return
+        }
         // Always load all recents and always use grouped calls
         val existingRecentCalls = allRecentCalls.filterIsInstance<RecentCall>()
         Log.d(TAG, "[GETRECENTS_CALL] Calling recentsHelper.getGroupedRecentCalls() with ${existingRecentCalls.size} existing at ${System.currentTimeMillis()}")
@@ -356,7 +368,7 @@ class RecentsFragment(
             val currentRecentCalls = allRecentCalls.filterIsInstance<RecentCall>().toMutableList()
             
             // Check if there is an existing group for this phone number/contact
-            val existingGroupIndex = currentRecentCalls.indexOfFirst {
+            val existingGroupIndex = if (!groupCalls) -1 else currentRecentCalls.indexOfFirst {
                 recentsHelper.belongToSameGroup(it, newCall)
             }
 
