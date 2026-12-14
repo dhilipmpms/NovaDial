@@ -55,12 +55,12 @@
     <string name="choose_audio_route">Audioausgang wählen</string>
     <string name="calling_blocked_number">Die angerufene Nummer ist blockiert</string>
     <string name="speed_dial">Kurzwahl</string>
-    <string name="manage_speed_dial">Kurzwahlnummern verwalten</string>
-    <string name="speed_dial_label">Auf eine Zahl klicken, um einen Kontakt zuzuweisen. Danach kann der Kontakt durch langes Drücken der entsprechenden Zahl schnell angerufen werden.</string>
-    <string name="group_subsequent_calls">In der Anrufliste aufeinanderfolgende Anrufe mit derselben Nummer gruppieren</string>
+    <string name="manage_speed_dial">Kurzwahl verwalten</string>
+    <string name="speed_dial_label">Auf Zahl klicken, um dieser Kontakt zuzuweisen. Danach kann Kontakt durch langes Drücken der entsprechenden Zahl schnell angerufen werden.</string>
+    <string name="group_subsequent_calls">In Anrufliste aufeinanderfolgende Anrufe mit derselben Nummer gruppieren</string>
     <string name="open_dialpad_by_default">Beim Öffnen der App immer das Wähltastenfeld öffnen</string>
     <string name="disable_proximity_sensor">Näherungssensor bei Anrufen deaktivieren</string>
-    <string name="disable_swipe_to_answer">Anrufe durch Klicken statt durch Streichen annehmen</string>
+    <string name="disable_swipe_to_answer">Anrufe durch Schaltflächen statt durch Streichen annehmen</string>
     <string name="show_incoming_calls_full_screen">Eingehende Anrufe immer im Vollbild anzeigen</string>
     <string name="hide_dialpad_numbers">Wähltastenfeld-Nummern ausblenden</string>
     <string name="export_call_history">Anrufliste exportieren</string>
@@ -113,4 +113,15 @@
     <string name="label_on_hold">Wird gehalten</string>
     <string name="label_swap_calls">Wechseln</string>
     <string name="label_merge_calls">Zusammenführen</string>
+    <string name="label_conference_active">Telefon-Konferenz</string>
+    <string name="label_swap_unavailable">Wechseln nicht verfügbar</string>
+    <string name="label_merge_unavailable">Zusammenführen nicht verfügbar</string>
+    <string name="label_accept">Annehmen</string>
+    <string name="label_reject">Ablehnen</string>
+    <string name="label_end_call">Anruf beenden</string>
+    <string name="show_frequent_contacts_shortcuts">Meist angerufene Kontakte anzeigen, wenn App-Icon länger gedrückt wird</string>
+    <string name="show_audio_route_buttons">Während Anrufen separate Schaltflächen für Lautsprecher und Bluetooth anzeigen</string>
+    <string name="show_floating_call_button">Bei Verlassen des Anrufbildschirms schwebendes Anruffenster anzeigen</string>
+    <string name="use_system_call_notification">Android-Anruf-Benachrichtigungen nutzen (bleibt im Benachrichtigungsbereich oben)</string>
+    <string name="max_ringtone_volume_incoming">Maximale Klingelton-Lautstärke bei eingehenden Anrufen</string>
 </resources>
