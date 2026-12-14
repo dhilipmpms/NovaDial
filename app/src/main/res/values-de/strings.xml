@@ -176,8 +176,8 @@
     <string name="call_recording_error_android_version">Anruf-Aufzeichnung erfordert Android 10 oder höher</string>
     <string name="call_recording_error_no_active_call">Aufzeichnung kann nur während eines aktiven Anrufs beginnen</string>
     <string name="call_recording_error_shizuku_not_installed">Anruf-Aufzeichnung erfordert Shizuku-App. Installieren und starten Sie Shizuku und versuchen Sie es dann erneut.</string>
-    <string name="call_recording_error_shizuku_not_running">Shizuku läuft nicht. Starten Sie den Dienst in der Shizuku-App oder speichern Sie Ihren Shizuku-AuthKey in Einstellungen → Anrufaufzeichnung.</string>
-    <string name="call_recording_error_shizuku_start_failed">Shizuku konnte mit dem gespeicherten AuthKey nicht gestartet werden. Überprüfen Sie den AuthKey unter Einstellungen → Anruf-Aufzeichnung.</string>
+    <string name="call_recording_error_shizuku_not_running">Shizuku läuft nicht. Starten Sie den Dienst in der Shizuku-App oder speichern Sie Ihren Shizuku-Authentifizierungsschlüssel in Einstellungen → Anrufaufzeichnung.</string>
+    <string name="call_recording_error_shizuku_start_failed">Shizuku konnte mit dem gespeicherten Authentifizierungsschlüssel nicht gestartet werden. Überprüfen Sie den Authentifizierungsschlüssel unter Einstellungen → Anruf-Aufzeichnung.</string>
     <string name="call_recording_error_not_enabled">Anruf-Aufzeichnung ist deaktiviert. Aktivieren Sie sie unter Einstellungen → Anruf-Aufzeichnung.</string>
     <string name="call_recording_error_shizuku_too_old">Ihre Shizuku-Version ist zu alt. Bitte updaten Sie Shizuku.</string>
     <string name="call_recording_error_permission_denied">Shizuku-Berechtigung wurde verweigert, daher kann der Anruf nicht aufgezeichnet werden</string>
