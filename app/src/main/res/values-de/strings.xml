@@ -110,4 +110,7 @@
     <string name="speaker_off">Lautsprecher aus</string>
     <string name="label_active_call">Aktiver Anruf</string>
     <string name="label_incoming_call">Eingehender Anruf</string>
+    <string name="label_on_hold">Wird gehalten</string>
+    <string name="label_swap_calls">Wechseln</string>
+    <string name="label_merge_calls">Zusammenführen</string>
 </resources>
