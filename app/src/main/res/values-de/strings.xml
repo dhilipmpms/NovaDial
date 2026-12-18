@@ -15,8 +15,8 @@
     <string name="asterisk">Sternchen</string>
     <string name="hashtag">Raute</string>
     <string name="call_number">Rufnummer</string>
-    <string name="dialpad_beeps">Signalton bei Tastendruck auf Wähltastenfeld</string>
-    <string name="dialpad_vibrations">Vibration bei Tastendruck auf Wähltastenfeld</string>
+    <string name="dialpad_beeps">Signalton bei Tippen auf Wähltaste</string>
+    <string name="dialpad_vibrations">Vibration bei Tippen auf Wähltaste</string>
     <string name="dialer">Telefon</string>
     <string name="accept">Annehmen</string>
     <string name="accept_call">Anruf annehmen</string>
@@ -101,7 +101,7 @@
     <string name="nova_appearance">Nova Design</string>
     <string name="dynamic_colors">Dynamisches Farbschema</string>
     <string name="amoled_black">AMOLED-Black-Thema</string>
-    <string name="amoled_notice">Das AMOLED-Schwarz-Thema funktioniert am besten im Android Dark Mode. Sollte Ihr Gerät diesen nicht nutzen, könnten manche Darstellungen nicht ordnungsgemäß dargestellt werden.</string>
+    <string name="amoled_notice">Das AMOLED-Black-Thema funktioniert am besten im Android Dark Mode. Sollte Ihr Gerät diesen nicht nutzen, könnten manche Darstellungen nicht ordnungsgemäß dargestellt werden.</string>
     <string name="enable">Aktivieren</string>
     <string name="open_call">Laufender Anruf</string>
     <string name="hide">Verbergen</string>
