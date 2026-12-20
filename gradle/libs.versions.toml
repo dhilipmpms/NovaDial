@@ -18,6 +18,9 @@ commons = "6.1.6"
 gradlePlugins-agp = "9.3.1"
 #EzVCard
 ezvcard = "0.12.2"
+#AndroidX (lifecycle-process is already in the APK through appcompat/emoji2; keep this version in step)
+#noinspection GradleDependency
+androidxLifecycle = "2.10.0"
 #Other
 indicatorFastScroll = "c7873f7168"
 autofitTextView = "0.2.1"
@@ -50,6 +53,8 @@ eventbus = { module = "org.greenrobot:eventbus", version.ref = "eventbus" }
 #Kotlin
 geocoder = { module = "com.googlecode.libphonenumber:geocoder", version.ref = "geocoderVersion" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
+#AndroidX
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidxLifecycle" }
 #Other
 indicator-fast-scroll = { module = "org.fossify:IndicatorFastScroll", version.ref = "indicatorFastScroll" }
 autofit-text-view = { module = "me.grantland:autofittextview", version.ref = "autofitTextView" }
