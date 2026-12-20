@@ -38,6 +38,7 @@ import com.novadial.phone.extensions.config
 import com.novadial.phone.extensions.ensureValidAppIconColor
 import com.novadial.phone.extensions.handleFullScreenNotificationsPermission
 import com.novadial.phone.extensions.launchCreateNewContactIntent
+import com.novadial.phone.extensions.updateBottomTabHighlight
 import com.novadial.phone.fragments.ContactsFragment
 import com.novadial.phone.fragments.FavoritesFragment
 import com.novadial.phone.fragments.MyViewPagerFragment
@@ -336,11 +337,11 @@ class MainActivity : SimpleActivity() {
 
     private fun setupTabColors() {
         val activeView = binding.mainTabsHolder.getTabAt(binding.viewPager.currentItem)?.customView
-        updateBottomTabItemColors(activeView, true, getSelectedTabDrawableIds()[binding.viewPager.currentItem])
+        updateBottomTabHighlight(activeView, true, getSelectedTabDrawableIds()[binding.viewPager.currentItem])
 
         getInactiveTabIndexes(binding.viewPager.currentItem).forEach { index ->
             val inactiveView = binding.mainTabsHolder.getTabAt(index)?.customView
-            updateBottomTabItemColors(inactiveView, false, getDeselectedTabDrawableIds()[index])
+            updateBottomTabHighlight(inactiveView, false, getDeselectedTabDrawableIds()[index])
         }
 
         val bottomBarColor = getBottomNavigationBackgroundColor()
@@ -443,7 +444,7 @@ class MainActivity : SimpleActivity() {
         binding.mainTabsHolder.removeAllTabs()
         tabsList.forEachIndexed { index, value ->
             if (config.showTabs and value != 0) {
-                binding.mainTabsHolder.newTab().setCustomView(R.layout.bottom_tablayout_item).apply {
+                binding.mainTabsHolder.newTab().setCustomView(R.layout.item_bottom_tab).apply {
                     customView?.findViewById<ImageView>(R.id.tab_item_icon)?.setImageDrawable(getTabIcon(index))
                     customView?.findViewById<TextView>(R.id.tab_item_label)?.text = getTabLabel(index)
                     AutofitHelper.create(customView?.findViewById(R.id.tab_item_label))
@@ -454,12 +455,12 @@ class MainActivity : SimpleActivity() {
 
         binding.mainTabsHolder.onTabSelectionChanged(
             tabUnselectedAction = {
-                updateBottomTabItemColors(it.customView, false, getDeselectedTabDrawableIds()[it.position])
+                updateBottomTabHighlight(it.customView, false, getDeselectedTabDrawableIds()[it.position])
             },
             tabSelectedAction = {
                 getCurrentFragment()?.onSearchQueryChanged(binding.mainMenu.getCurrentQuery())
                 binding.viewPager.currentItem = it.position
-                updateBottomTabItemColors(it.customView, true, getSelectedTabDrawableIds()[it.position])
+                updateBottomTabHighlight(it.customView, true, getSelectedTabDrawableIds()[it.position])
 
                 val recentsPosition = getTabIndexOf(TAB_CALL_HISTORY)
                 if (it.position == recentsPosition && config.showTabs and TAB_CALL_HISTORY > 0) {
