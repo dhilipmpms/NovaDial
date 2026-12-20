@@ -33,3 +33,10 @@
 -keep class ezvcard.parameter.** {
     <init>(...);
 }
+
+# Strip debug and verbose logs from release builds. Several of them include
+# phone numbers, MMI/USSD codes and USSD responses, which must not reach logcat.
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+}
