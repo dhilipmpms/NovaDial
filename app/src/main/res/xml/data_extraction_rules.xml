@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup / transfer rules for API 31+.
+  - cloud-backup: exclude the Shizuku automation key, the per-recording phone numbers
+    and the call recordings, so none of them leave the device in a cloud backup.
+  - device-transfer: keep the recordings and their numbers (the user moves them to a new
+    phone), but still exclude the Shizuku key, which is set up per device anyway.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="shizuku_recorder_prefs.xml" />
+        <exclude domain="sharedpref" path="call_recording_metadata.xml" />
+        <exclude domain="file" path="recordings/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="shizuku_recorder_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>
