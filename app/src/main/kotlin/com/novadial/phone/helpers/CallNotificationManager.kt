@@ -311,6 +311,45 @@ class CallNotificationManager(private val context: Context) {
             builder.setCustomContentView(collapsedView).setStyle(Notification.DecoratedCustomViewStyle())
         }
 
+        // CallStyle is what the system ranks at the top of the notification shade
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.config.useSystemCallNotification) {
+            val person = Person.Builder()
+                .setName(callerName)
+                .setImportant(true)
+                .apply {
+                    if (callContactAvatar != null) {
+                        setIcon(Icon.createWithBitmap(callContactAvatarHelper.getCircularBitmap(callContactAvatar)))
+                    }
+                }
+                .build()
+
+            val style = if (isRinging) {
+                Notification.CallStyle.forIncomingCall(person, declineOrEndPendingIntent, acceptPendingIntent)
+            } else {
+                Notification.CallStyle.forOngoingCall(person, declineOrEndPendingIntent)
+            }
+            builder.setStyle(style).setContentText(context.getString(contentTextId))
+
+            if (isCallActiveOrDialing) {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_microphone_off_vector),
+                        context.getString(if (isMuted) R.string.unmute else R.string.mute),
+                        mutePendingIntent
+                    ).build()
+                )
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_volume_up_vector),
+                        context.getString(if (isSpeakerOn) R.string.speaker_off else R.string.audio_route_speaker),
+                        speakerPendingIntent
+                    ).build()
+                )
+            }
+        } else {
+            builder.setCustomContentView(collapsedView).setStyle(Notification.DecoratedCustomViewStyle())
+        }
+
         if (shouldAttachFsi) {
             // Marked as sent only when actually posted (see schedulePost): an update that is built but superseded
             // before posting must not suppress the full-screen intent of the one that is posted.
