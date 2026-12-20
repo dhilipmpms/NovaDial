@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.provider.ContactsContract.RawContacts
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.*
@@ -37,6 +38,7 @@ import com.novadial.phone.extensions.startContactDetailsIntent
 import com.novadial.phone.extensions.startNovaContactDetailsIntent
 import com.novadial.phone.interfaces.RefreshItemsListener
 import com.novadial.phone.helpers.AvatarShapeHelper
+import com.novadial.phone.helpers.ContactsCache
 import java.util.Collections
 
 class ContactsAdapter(
@@ -305,9 +307,22 @@ class ContactsAdapter(
         val contactsToRemove = getSelectedItems()
         val positions = getSelectedItemPositions()
         contacts.removeAll(contactsToRemove)
-        val idsToRemove = contactsToRemove.map { it.rawId }.toMutableList() as ArrayList<Int>
+        // Contacts in "Phone storage (not visible by other apps)" live in the app's own database, not the system provider.
+        val (privateContacts, deviceContacts) = contactsToRemove.partition { it.isPrivate() }
+        val contactIdsToRemove = deviceContacts.map { it.contactId.toString() }
 
-        SimpleContactsHelper(activity).deleteContactRawIDs(idsToRemove) {
+        ensureBackgroundThread {
+            // Delete every raw contact of each list entry: deleting only data rows left empty raw contacts,
+            // and linked contacts came back from their other raw contacts.
+            contactIdsToRemove.chunked(30).forEach { chunk ->
+                val selection = "${RawContacts.CONTACT_ID} IN (${chunk.joinToString { "?" }})"
+                activity.contentResolver.delete(RawContacts.CONTENT_URI, selection, chunk.toTypedArray())
+            }
+            if (privateContacts.isNotEmpty()) {
+                LocalContactsHelper(activity).deleteContactIds(privateContacts.map { it.id.toLong() }.toMutableList())
+                // The cache only watches the system provider, so it would keep showing the deleted private contacts.
+                ContactsCache.invalidate()
+            }
             activity.runOnUiThread {
                 if (contacts.isEmpty()) {
                     refreshItemsListener?.refreshItems()

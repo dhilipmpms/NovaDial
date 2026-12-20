@@ -253,4 +253,9 @@
     <string name="call_recording_value_server_bundled">Dołączony</string>
     <string name="call_recording_value_server_imported">Zaimportowany i zweryfikowany</string>
     <string name="call_recording_value_server_missing">Brak. Dotknij, aby zaimportować.</string>
+    <string name="mute">Wycisz</string>
+    <string name="unmute">Włącz dźwięk</string>
+    <string name="speaker_off">Głośnik wyłączony</string>
+    <string name="show_floating_call_button">Wyświetlaj pływający przycisk połączenia po opuszczeniu ekranu rozmowy</string>
+    <string name="use_system_call_notification">Używaj powiadomień o połączeniach systemu Android (pozostają na górze panelu powiadomień)</string>
 </resources>

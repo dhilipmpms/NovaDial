@@ -146,7 +146,10 @@ class CallNotificationManager(private val context: Context) {
         // No heads-up while the full-screen call screen is showing or the user chose it over the notification.
         val isHighPriority = callState == Call.STATE_RINGING && activeOrHeldCall == null &&
             lowPriorityCallKey != callKey && !CallActivity.isInForeground
-        val shouldAttachFsi = isHighPriority && postedFullScreenIntentCallKey != callKey && !CallActivity.isInForeground
+        // Every update of a ringing call keeps the full-screen intent: Android keeps a heads-up pinned
+        // only while its notification has one. Updates after the first are posted "alert once" (see
+        // schedulePost), so they do not launch the call screen again.
+        val shouldAttachFsi = isHighPriority && !CallActivity.isInForeground
         val channelId = if (isHighPriority) "simple_dialer_call_high_priority" else "simple_dialer_call"
         createNotificationChannel(isHighPriority, channelId)
 
@@ -263,6 +266,50 @@ class CallNotificationManager(private val context: Context) {
             }
             .setChannelId(channelId)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
+            // The custom layout below is only what the phone draws. Watches (Garmin, Wear OS),
+            // car displays and other notification readers get the title and text, and showed the
+            // app's name instead of the caller when these were missing.
+            .setContentTitle(callerName)
+            .setContentText(context.getString(contentTextId))
+
+        // CallStyle is what the system ranks at the top of the notification shade
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.config.useSystemCallNotification) {
+            val person = Person.Builder()
+                .setName(callerName)
+                .setImportant(true)
+                .apply {
+                    if (callContactAvatar != null) {
+                        setIcon(Icon.createWithBitmap(callContactAvatarHelper.getCircularBitmap(callContactAvatar)))
+                    }
+                }
+                .build()
+
+            val style = if (isRinging) {
+                Notification.CallStyle.forIncomingCall(person, declineOrEndPendingIntent, acceptPendingIntent)
+            } else {
+                Notification.CallStyle.forOngoingCall(person, declineOrEndPendingIntent)
+            }
+            builder.setStyle(style).setContentText(context.getString(contentTextId))
+
+            if (isCallActiveOrDialing) {
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_microphone_off_vector),
+                        context.getString(if (isMuted) R.string.unmute else R.string.mute),
+                        mutePendingIntent
+                    ).build()
+                )
+                builder.addAction(
+                    Notification.Action.Builder(
+                        Icon.createWithResource(context, R.drawable.ic_volume_up_vector),
+                        context.getString(if (isSpeakerOn) R.string.speaker_off else R.string.audio_route_speaker),
+                        speakerPendingIntent
+                    ).build()
+                )
+            }
+        } else {
+            builder.setCustomContentView(collapsedView).setStyle(Notification.DecoratedCustomViewStyle())
+        }
 
         // CallStyle is what the system ranks at the top of the notification shade
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.config.useSystemCallNotification) {
@@ -331,8 +378,10 @@ class CallNotificationManager(private val context: Context) {
                 if (token != currentSessionToken || CallManager.getPhoneState() == NoCall) return@Runnable
                 if (fullScreenCallKey != null) {
                     if (postedFullScreenIntentCallKey == fullScreenCallKey) {
-                        // Already launched for this ringing call: never repeat it in a later update.
-                        notification.fullScreenIntent = null
+                        // Already launched for this ringing call: an update must not launch it again.
+                        // Removing the intent instead let Android hide the heads-up after a few
+                        // seconds while the phone was still ringing.
+                        notification.flags = notification.flags or Notification.FLAG_ONLY_ALERT_ONCE
                     } else {
                         postedFullScreenIntentCallKey = fullScreenCallKey
                     }
