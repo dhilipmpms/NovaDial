@@ -15,6 +15,9 @@ import android.telecom.TelecomManager
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.viewpager.widget.ViewPager
 import com.google.android.material.snackbar.Snackbar
 import me.grantland.widget.AutofitHelper
@@ -35,6 +38,7 @@ import com.novadial.phone.dialogs.ChangeSortingDialog
 import com.novadial.phone.dialogs.FilterContactSourcesDialog
 import com.novadial.phone.extensions.clearMissedCalls
 import com.novadial.phone.extensions.config
+import com.novadial.phone.extensions.powerManager
 import com.novadial.phone.extensions.ensureValidAppIconColor
 import com.novadial.phone.extensions.handleFullScreenNotificationsPermission
 import com.novadial.phone.extensions.launchCreateNewContactIntent
@@ -67,7 +71,19 @@ class MainActivity : SimpleActivity() {
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
+    private var userLeftApp = false
     var cachedContacts = ArrayList<Contact>()
+
+    // Fires once every NovaDial screen (call screen and dialpad included) has been in the background ~0.7 s:
+    // Home, app switches and other apps opened from here count, permission prompts don't.
+    private val appBackgroundObserver = object : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) {
+            // Turning the screen off also stops the app; that alone shouldn't change the tab.
+            if (powerManager.isInteractive) {
+                userLeftApp = true
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         appStartTime = System.currentTimeMillis()
@@ -82,6 +98,7 @@ class MainActivity : SimpleActivity() {
 
         CallLogWatcher.ensureRegistered(this)
         EventBus.getDefault().register(this)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(appBackgroundObserver)
         launchedDialer = savedInstanceState?.getBoolean(OPEN_DIAL_PAD_AT_LAUNCH) ?: false
 
         if (isNovaDialDefaultDialer()) {
@@ -169,8 +186,25 @@ class MainActivity : SimpleActivity() {
             }
         }
 
+        // The activity survives Home and app switches, so apply "Tab to open at app start" on the way back too.
+        // For "Last used tab" getDefaultTab() returns the page saved in onPause, so nothing moves.
+        if (userLeftApp) {
+            userLeftApp = false
+            binding.mainTabsHolder.getTabAt(getDefaultTab())?.select()
+        }
+
         checkShortcuts()
         clearMissedCallsIfRecentsShown()
+    }
+
+    // The missed-call notification reaches a running MainActivity here; it always shows Call History.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW && config.showTabs and TAB_CALL_HISTORY > 0) {
+            userLeftApp = false
+            binding.mainTabsHolder.getTabAt(getTabIndexOf(TAB_CALL_HISTORY))?.select()
+        }
     }
 
     // tabSelectedAction doesn't fire for a tab that is already selected, so missed calls viewed on an
@@ -223,6 +257,7 @@ class MainActivity : SimpleActivity() {
     override fun onDestroy() {
         super.onDestroy()
         EventBus.getDefault().unregister(this)
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(appBackgroundObserver)
     }
 
     private fun refreshMenuItems() {
