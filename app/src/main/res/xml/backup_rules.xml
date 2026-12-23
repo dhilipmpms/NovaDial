@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules for API <= 30. Keep the Shizuku automation key, the per-recording
+  phone numbers and the call recordings out of cloud backups.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="shizuku_recorder_prefs.xml" />
+    <exclude domain="sharedpref" path="call_recording_metadata.xml" />
+    <exclude domain="file" path="recordings/" />
+</full-backup-content>

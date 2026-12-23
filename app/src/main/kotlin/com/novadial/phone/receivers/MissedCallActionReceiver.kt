@@ -1,5 +1,6 @@
 package com.novadial.phone.receivers
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,8 @@ class MissedCallActionReceiver : BroadcastReceiver() {
         const val ACTION_DISMISS = "com.novadial.phone.ACTION_DISMISS_MISSED_CALLS"
     }
 
+    // placeCall throws SecurityException without CALL_PHONE; the try/catch below handles it.
+    @SuppressLint("MissingPermission")
     override fun onReceive(context: Context, intent: Intent) {
         // Swiping the notification away means the user has seen it. Tell Telecom, otherwise the
         // calls keep NEW=1 and Telecom re-reports all of them after every reboot (issue #99).
