@@ -77,4 +77,13 @@
     <string name="call_notification_channel_high_priority">Oproepstatus (hoge prioriteit)</string>
     <string name="call_notification_channel">Oproepstatus</string>
     <string name="calling_accounts">Oproepaccounts</string>
+    <string name="contact_details">Contact Details</string>
+    <string name="no_phone_number_found">Geen telefoonnummer gevonden</string>
+    <string name="phone_number">Telefoonnummer</string>
+    <string name="phone_numbers">Telefoonnummers</string>
+    <string name="call_history">Belgeschiedenis</string>
+    <string name="total">Totaal</string>
+    <string name="incoming">Inkomend</string>
+    <string name="outgoing">Uitgaand</string>
+    <string name="missed">Gemist</string>
 </resources>
