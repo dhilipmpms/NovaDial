@@ -594,18 +594,21 @@ class RecentsHelper(private val context: Context) {
                 // ────────────────────────────────────────────────────────────────────
 
                 // ── Photo resolution (O(1)) ──────────────────────────────────────────
-                var photoUri = if (photoIndex != -1) cursor.getString(photoIndex)?.takeIf { it.isNotEmpty() } ?: "" else ""
-
-                if (photoUri.isEmpty() && !number.isNullOrEmpty()) {
-                    photoUri = valueToPhoto[number]
-                        ?: run {
-                            val norm = normalizedNumber
-                            if (norm.isNotEmpty() && norm.length >= COMPARABLE_PHONE_NUMBER_LENGTH)
-                                normalizedToPhoto[norm.takeLast(COMPARABLE_PHONE_NUMBER_LENGTH)]
-                            else null
-                        }
-                        ?: ""
+                // The contact's current photo first: the call log's cached photo URI is saved when the
+                // call is logged and goes stale when the contact's photo changes or is re-synced.
+                val cachedPhotoUri = if (photoIndex != -1) {
+                    cursor.getString(photoIndex)?.takeIf { it.isNotEmpty() } ?: ""
+                } else {
+                    ""
                 }
+                val contactPhotoUri = if (number.isNullOrEmpty()) null else valueToPhoto[number]
+                    ?: run {
+                        val norm = normalizedNumber
+                        if (norm.isNotEmpty() && norm.length >= COMPARABLE_PHONE_NUMBER_LENGTH)
+                            normalizedToPhoto[norm.takeLast(COMPARABLE_PHONE_NUMBER_LENGTH)]
+                        else null
+                    }
+                val photoUri = contactPhotoUri ?: cachedPhotoUri
                 // ────────────────────────────────────────────────────────────────────
 
                 val startTS    = if (dateIndex != -1) cursor.getLong(dateIndex) else 0L
@@ -848,18 +851,11 @@ class RecentsHelper(private val context: Context) {
                     name = context.getString(R.string.unknown)
                 }
 
-                var photoUri = cursor.getStringValue(Calls.CACHED_PHOTO_URI) ?: ""
-                if (photoUri.isEmpty() && !number.isNullOrEmpty()) {
-                    if (contactPhotosMap.containsKey(number)) {
-                        photoUri = contactPhotosMap[number]!!
-                    } else {
-                        val contact = contacts.firstOrNull { it.doesHavePhoneNumber(number) }
-                        if (contact != null) {
-                            photoUri = contact.photoUri
-                            contactPhotosMap[number] = contact.photoUri
-                        }
-                    }
+                // The contact's current photo first; the call log's cached one can be stale.
+                val contactPhotoUri = if (number.isNullOrEmpty()) "" else contactPhotosMap.getOrPut(number) {
+                    contacts.firstOrNull { it.doesHavePhoneNumber(number) }?.photoUri.orEmpty()
                 }
+                val photoUri = contactPhotoUri.ifEmpty { cursor.getStringValue(Calls.CACHED_PHOTO_URI) ?: "" }
 
                 val startTS = cursor.getLongValue(Calls.DATE)
 
@@ -1021,10 +1017,11 @@ class RecentsHelper(private val context: Context) {
                     name = if (isUnknownNumber) context.getString(R.string.unknown) else number.orEmpty()
                 }
 
-                var photoUri = if (photoIndex != -1) it.getString(photoIndex)?.takeIf { p -> p.isNotEmpty() } ?: "" else ""
-                if (photoUri.isEmpty() && !number.isNullOrEmpty()) {
-                    val matchingContact = contacts.firstOrNull { c -> c.doesHavePhoneNumber(number) }
-                    photoUri = matchingContact?.photoUri ?: ""
+                // The contact's current photo first; the call log's cached one can be stale.
+                val contactPhotoUri = if (number.isNullOrEmpty()) "" else
+                    contacts.firstOrNull { c -> c.doesHavePhoneNumber(number) }?.photoUri.orEmpty()
+                val photoUri = contactPhotoUri.ifEmpty {
+                    if (photoIndex != -1) it.getString(photoIndex)?.takeIf { p -> p.isNotEmpty() } ?: "" else ""
                 }
 
                 val startTS = if (dateIndex != -1) it.getLong(dateIndex) else 0L
