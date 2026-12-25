@@ -303,4 +303,5 @@ Tap Download to open the official scrcpy v%1$s release page and download the fil
     <string name="call_recording_share">Share</string>
     <string name="call_recording_delete_confirmation">Delete this recording?</string>
     <string name="call_recording_unavailable">This recording can\'t be played. The file may be missing or damaged.</string>
+    <string name="add_email_button">+ Add Email</string>
 </resources>
