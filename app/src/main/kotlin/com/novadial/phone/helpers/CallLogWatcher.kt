@@ -72,7 +72,7 @@ object CallLogWatcher {
                     val prevId = lastCallLogId
                     lastCallLogId = latest.id
                     if (prevId != -1 && latest.id > prevId) {
-                        Log.d(TAG, "New call log entry detected: id=${latest.id}, number=${latest.phoneNumber}")
+                        Log.d(TAG, "New call log entry detected: id=${latest.id}")
                         // Post the specific event
                         EventBus.getDefault().post(Events.NewCallLogAdded(latest))
                         
