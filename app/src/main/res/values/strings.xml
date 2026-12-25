@@ -127,6 +127,9 @@
     <string name="use_system_call_notification">Use Android call notification (stays at the top of the notification shade)</string>
     <string name="disable_swipe_to_answer">Replace swiping at responding to incoming calls with clicking</string>
     <string name="show_incoming_calls_full_screen">Always display incoming calls on full screen</string>
+    <string name="full_screen_incoming_calls">Full-screen incoming calls</string>
+    <string name="full_screen_incoming_calls_on">Allowed</string>
+    <string name="full_screen_incoming_calls_off">Not allowed: incoming calls can disappear from the screen while the phone still rings. Tap to allow.</string>
     <string name="max_ringtone_volume_incoming">Maximum ringtone volume during incoming calls</string>
     <string name="max_ringtone_volume_incoming_description">When enabled, NovaDial temporarily increases ringtone volume to maximum during incoming calls and restores your previous ringtone volume after the call ends.</string>
     <string name="hide_dialpad_numbers">Hide dialpad numbers</string>
