@@ -78,7 +78,7 @@ object SpecialCodeDispatcher {
         val cleanNumber = Uri.decode(recipient).replace("tel:", "").trim()
         val codeType = classify(cleanNumber)
 
-        Log.d(TAG, "Dispatching number=$cleanNumber, classifiedType=$codeType, selectedHandle=$handle")
+        Log.d(TAG, "Dispatching: classifiedType=$codeType")
 
         return when (codeType) {
             SpecialCodeType.SECRET_CODE -> handleSecretCode(activity, cleanNumber)
@@ -90,7 +90,7 @@ object SpecialCodeDispatcher {
 
     private fun handleSecretCode(activity: SimpleActivity, cleanNumber: String): Boolean {
         val secretCode = cleanNumber.substring(4, cleanNumber.length - 4)
-        Log.d(TAG, "Executing Secret Code: $secretCode")
+        Log.d(TAG, "Executing a secret code")
         try {
             if (isOreoPlus()) {
                 if (activity.isNovaDialDefaultDialer()) {
@@ -104,7 +104,7 @@ object SpecialCodeDispatcher {
                 activity.sendBroadcast(intent)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to send secret code $secretCode: ${e.message}", e)
+            Log.e(TAG, "Failed to send a secret code", e)
             activity.toast(R.string.mmi_failed)
         }
         return true
@@ -115,7 +115,7 @@ object SpecialCodeDispatcher {
         cleanNumber: String,
         handle: PhoneAccountHandle?
     ): Boolean {
-        Log.d(TAG, "Executing MMI code: $cleanNumber with handle: $handle")
+        Log.d(TAG, "Executing an MMI code")
         val handled = try {
             if (handle != null) {
                 activity.telecomManager.handleMmi(cleanNumber, handle)
@@ -123,11 +123,11 @@ object SpecialCodeDispatcher {
                 activity.telecomManager.handleMmi(cleanNumber)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "telecomManager.handleMmi exception for $cleanNumber: ${e.message}", e)
+            Log.e(TAG, "telecomManager.handleMmi exception for an MMI code", e)
             false
         }
 
-        Log.d(TAG, "handleMmi result: $handled for $cleanNumber")
+        Log.d(TAG, "handleMmi result: $handled")
         if (handled) {
             return true
         }
@@ -138,7 +138,7 @@ object SpecialCodeDispatcher {
         }
 
         // Shortcode fallback (e.g., *100 without #)
-        Log.d(TAG, "MMI handleMmi returned false for $cleanNumber, falling back to normal call")
+        Log.d(TAG, "MMI handleMmi returned false, falling back to normal call")
         return false
     }
 
@@ -147,7 +147,7 @@ object SpecialCodeDispatcher {
         cleanNumber: String,
         handle: PhoneAccountHandle?
     ): Boolean {
-        Log.d(TAG, "Executing USSD code: $cleanNumber with handle: $handle")
+        Log.d(TAG, "Executing a USSD code")
 
         // First attempt TelecomManager.handleMmi
         val handled = try {
@@ -157,11 +157,11 @@ object SpecialCodeDispatcher {
                 activity.telecomManager.handleMmi(cleanNumber)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "telecomManager.handleMmi exception for USSD $cleanNumber: ${e.message}", e)
+            Log.e(TAG, "telecomManager.handleMmi exception for a USSD code", e)
             false
         }
 
-        Log.d(TAG, "handleMmi result for USSD $cleanNumber: $handled")
+        Log.d(TAG, "handleMmi result for a USSD code: $handled")
         if (handled) {
             return true
         }
@@ -185,7 +185,7 @@ object SpecialCodeDispatcher {
 
             if (targetedTelephony != null) {
                 try {
-                    Log.d(TAG, "Calling sendUssdRequest for $cleanNumber on targeted TelephonyManager")
+                    Log.d(TAG, "Calling sendUssdRequest on targeted TelephonyManager")
                     targetedTelephony.sendUssdRequest(
                         cleanNumber,
                         object : TelephonyManager.UssdResponseCallback() {
@@ -194,7 +194,7 @@ object SpecialCodeDispatcher {
                                 request: String?,
                                 response: CharSequence?
                             ) {
-                                Log.d(TAG, "sendUssdRequest success: $response")
+                                Log.d(TAG, "sendUssdRequest success")
                                 val message = response?.toString()
                                     ?: activity.getString(R.string.mmi_completed)
                                 showUssdResponseDialog(activity, message)
@@ -229,7 +229,7 @@ object SpecialCodeDispatcher {
             }
         }
 
-        Log.w(TAG, "USSD execution unavailable for $cleanNumber")
+        Log.w(TAG, "USSD execution unavailable")
         activity.toast(R.string.mmi_failed)
         return true
     }

@@ -36,7 +36,7 @@ fun SimpleActivity.startCallIntent(
     forceSimSelector: Boolean = false
 ) {
     val telUri = Uri.parse("tel:$recipient")
-    Log.d("NOVADIAL_CALL", "startCallIntent: number=$recipient, isDefaultDialer=${isNovaDialDefaultDialer()}, package=$packageName")
+    Log.d("NOVADIAL_CALL", "startCallIntent: isDefaultDialer=${isNovaDialDefaultDialer()}, package=$packageName")
     // Use isNovaDialDefaultDialer() instead of the commons isDefaultDialer() which is
     // hardcoded to check for "org.fossify.phone" package prefix and always returns true
     // for com.novadial.phone, causing placeCall() to throw SecurityException.

@@ -381,7 +381,7 @@ class RecentsHelper(private val context: Context) {
         callback: (List<RecentCall>) -> Unit,
     ) {
         val startTime = System.currentTimeMillis()
-        Log.d(TAG, "[HISTORY_START] Loading full call history for $phoneNumber")
+        Log.d(TAG, "[HISTORY_START] Loading full call history for a number")
         
         if (phoneNumber.isBlank() || !context.hasPermission(PERMISSION_READ_CALL_LOG)) {
             callback(emptyList())
@@ -430,11 +430,11 @@ class RecentsHelper(private val context: Context) {
                         .distinctBy { it.id }
                     
                     val elapsed = System.currentTimeMillis() - startTime
-                    Log.d(TAG, "[HISTORY_END] Loaded ${result.size} calls for $phoneNumber in ${elapsed}ms")
+                    Log.d(TAG, "[HISTORY_END] Loaded ${result.size} calls in ${elapsed}ms")
 
                     callback(result)
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error fetching call history for number $phoneNumber", e)
+                    Log.e(TAG, "Error fetching call history for a number", e)
                     callback(emptyList())
                 }
             }
