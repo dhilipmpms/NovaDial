@@ -230,8 +230,10 @@
             android:minLines="2"
             android:textSize="15sp" />
 
-        <!-- Action Buttons -->
+        <!-- Hidden: the dialog's own Save and Cancel buttons run these, because the dialog keeps
+             its buttons visible above the keyboard and these scroll off below the form. -->
         <LinearLayout
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
