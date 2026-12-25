@@ -67,7 +67,11 @@ class MainActivity : SimpleActivity() {
     private var storedShowTabs = 0
     private var storedFontSize = 0
     private var storedStartNameWithSurname = false
-    var cachedContacts = ArrayList<Contact>()
+    // Replaced as a whole, never changed in place: contacts load on a background thread while the
+    // Recents list reads this on the main thread, and emptying it mid-read crashed the app.
+    @Volatile
+    var cachedContacts: List<Contact> = emptyList()
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         appStartTime = System.currentTimeMillis()
@@ -651,11 +655,7 @@ class MainActivity : SimpleActivity() {
 
     fun cacheContacts() {
         ContactsCache.getContacts(this) { contacts ->
-            try {
-                cachedContacts.clear()
-                cachedContacts.addAll(contacts)
-            } catch (ignored: Exception) {
-            }
+            cachedContacts = contacts
         }
     }
 
