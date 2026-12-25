@@ -251,12 +251,15 @@ class DialpadActivity : SimpleActivity() {
         }
     }
 
+    /** The number a link or another app opened the dial pad with, or "". */
+    private fun intentNumber(): String = Uri.decode(intent.dataString.orEmpty()).substringAfter("tel:", "")
+
     private fun checkDialIntent(): Boolean {
         return if (
             (intent.action == Intent.ACTION_DIAL || intent.action == Intent.ACTION_VIEW)
             && intent.data != null && intent.dataString?.contains("tel:") == true
         ) {
-            val number = Uri.decode(intent.dataString).substringAfter("tel:")
+            val number = intentNumber()
             binding.dialpadInput.setText(number)
             binding.dialpadInput.setSelection(number.length)
             true
@@ -305,8 +308,11 @@ class DialpadActivity : SimpleActivity() {
             }
         }
     }
+
     private fun dialpadValueChanged(text: String) {
-        if (SpecialCodeDispatcher.classify(text) == SpecialCodeType.SECRET_CODE) {
+        // Service codes run as soon as they are typed, but not when a link or another app filled them in.
+        val typed = text.filterNot { it.isWhitespace() } != intentNumber().filterNot { it.isWhitespace() }
+        if (typed && SpecialCodeDispatcher.classify(text) == SpecialCodeType.SECRET_CODE) {
             SpecialCodeDispatcher.dispatch(this, text, null)
             return
         }
