@@ -26,7 +26,7 @@
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
-    
+
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -35,7 +35,7 @@
     <uses-permission
         android:name="android.permission.USE_FINGERPRINT"
         tools:node="remove" />
-	
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
@@ -270,11 +270,13 @@
             </intent-filter>
         </activity>
 
+         <!-- Places the call at once, so only apps that may call themselves can open it. -->
         <activity
             android:name=".activities.DialerActivity"
             android:configChanges="orientation"
             android:exported="true"
             android:label="@string/dialer"
+            android:permission="android.permission.CALL_PHONE"
             android:theme="@style/Theme.Transparent">
 
             <intent-filter>
