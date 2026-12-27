@@ -27,6 +27,7 @@ object AccountUtils {
                 // Skip read-only adapters (Meet, WhatsApp, Outlook): they do not upload contacts saved to them.
                 .filter { it.authority == ContactsContract.AUTHORITY && it.supportsUploading() }
                 .map { it.accountType }
+                .filterNot(::isMessagingApp) // Telegram claims to upload but only mirrors the phone's contacts
                 .toSet()
 
             for (account in allAccounts) {
@@ -108,6 +109,53 @@ object AccountUtils {
         if (accounts.any { it.name == name && it.type == type }) return accounts
         return accounts + ContactAccount(name, type, getFriendlyAccountLabel(name, type))
     }
+
+    /**
+     * Account types that take edits: Google and accounts whose contacts sync adapter uploads
+     * (CardDAV, Exchange...). Apps such as Telegram, WhatsApp, Signal or Meet keep read-only
+     * copies of contacts: what is saved there never leaves the phone and the app can wipe it.
+     */
+    fun writableAccountTypes(): Set<String> = try {
+        ContentResolver.getSyncAdapterTypes()
+            .filter { it.authority == ContactsContract.AUTHORITY && it.supportsUploading() }
+            .map { it.accountType }
+            .filterNot(::isMessagingApp)
+            .toSet() + "com.google"
+    } catch (ignored: SecurityException) {
+        setOf("com.google")
+    }
+
+    // Telegram says its sync adapter uploads, but it only mirrors the phone's contacts.
+    private val MESSAGING_APP_ACCOUNT_TYPES = setOf(
+        "org.telegram.messenger", "org.telegram.plus", "org.thunderdog.challegram", "com.whatsapp", "com.whatsapp.w4b",
+        "org.thoughtcrime.securesms", "com.viber.voip", "ch.threema.app", "com.google.android.apps.tachyon"
+    )
+
+    fun isMessagingApp(accountType: String?): Boolean =
+        accountType != null && (accountType in MESSAGING_APP_ACCOUNT_TYPES || accountType.startsWith("org.telegram."))
+
+    /** Device storage, SIM and the [writable] account types take edits. */
+    fun isWritable(accountType: String?, writable: Set<String>): Boolean {
+        val type = accountType.orEmpty()
+        if (isMessagingApp(type)) return false
+        return isDeviceStorage(type) || type.contains("sim", ignoreCase = true) || type in writable
+    }
+
+    /**
+     * Which of a contact's raw contacts (in their usual order) to show and save to: the first
+     * that takes edits. Falls back to the first, so a contact only an app holds still opens.
+     */
+    fun editableIndex(accountTypes: List<String?>, writable: Set<String>, preferredType: String? = null): Int {
+        val preferred = accountTypes.indexOfFirst {
+            !preferredType.isNullOrEmpty() && it == preferredType && isWritable(it, writable)
+        }
+        if (preferred >= 0) return preferred
+        return accountTypes.indexOfFirst { isWritable(it, writable) }.takeIf { it >= 0 } ?: 0
+    }
+
+    /** The account new contacts go to: the one chosen in Settings, else Android's cloud default. */
+    fun preferredAccountType(context: Context, savedType: String, hasSavedChoice: Boolean): String? =
+        if (hasSavedChoice) savedType else getSystemCloudDefaultAccount(context)?.type
 
     fun getFriendlyAccountLabel(accountName: String?, accountType: String?): String {
         if (accountName.isNullOrEmpty() || accountType.isNullOrEmpty()) {
