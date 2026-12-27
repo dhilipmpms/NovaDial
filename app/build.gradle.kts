@@ -248,6 +248,7 @@ dependencies {
     implementation(libs.autofit.text.view)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.eventbus)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.libphonenumber)
     implementation(libs.geocoder)
     implementation("com.google.zxing:core:3.5.3")

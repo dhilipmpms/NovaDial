@@ -75,10 +75,11 @@ object MissedCallNotifier {
             val notificationManager = context.notificationManager
             createNotificationChannel(context, notificationManager)
 
-            // Content intent: open Recents (Call History) tab
+            // Content intent: open Recents (Call History) tab, in the running MainActivity if there is one
             val contentIntent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 type = "vnd.android.cursor.dir/calls"
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
             val contentPendingIntent = PendingIntent.getActivity(
                 context,
