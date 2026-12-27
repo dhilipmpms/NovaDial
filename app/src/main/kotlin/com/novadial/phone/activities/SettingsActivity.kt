@@ -3,8 +3,10 @@ package com.novadial.phone.activities
 import android.widget.Toast
 import android.graphics.Color
 import androidx.core.content.ContextCompat
+import com.novadial.phone.BuildConfig
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +15,9 @@ import kotlinx.serialization.json.Json
 import org.fossify.commons.dialogs.ChangeDateTimeFormatDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.*
+import org.fossify.commons.extensions.beVisibleIf
+import org.fossify.commons.extensions.canUseFullScreenIntent
+import org.fossify.commons.extensions.openFullScreenIntentSettings
 import org.fossify.commons.helpers.*
 import com.novadial.phone.models.Events
 import org.fossify.commons.helpers.TAB_CALL_HISTORY
@@ -36,7 +41,6 @@ import com.novadial.phone.helpers.RingtoneVolumeHelper
 import com.novadial.phone.models.RecentCall
 import java.util.Locale
 import kotlin.system.exitProcess
-
 import org.fossify.commons.dialogs.ConfirmationDialog
 
 class SettingsActivity : SimpleActivity() {
@@ -105,6 +109,7 @@ class SettingsActivity : SimpleActivity() {
         setupUseEnglish()
         setupLanguage()
         setupDefaultDialer()
+        setupFullScreenCalls()
         setupManageBlockedNumbers()
         setupCallRecordings()
         setupManageSpeedDial()
@@ -409,6 +414,24 @@ class SettingsActivity : SimpleActivity() {
             settingsDefaultDialerHolder.setOnClickListener {
                 if (!isNovaDialDefaultDialer()) {
                     launchSetDefaultDialerIntentSafe()
+                }
+            }
+        }
+    }
+
+    // Since Android 14 a dialer installed outside the Play Store must be allowed full-screen
+    // notifications by hand. Without it an incoming call is only a heads-up that Android hides after
+    // a few seconds, and nothing told the user why.
+    private fun setupFullScreenCalls() {
+        binding.apply {
+            settingsFullScreenCallsHolder.beVisibleIf(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            val allowed = canUseFullScreenIntent()
+            settingsFullScreenCalls.text = getString(
+                if (allowed) R.string.full_screen_incoming_calls_on else R.string.full_screen_incoming_calls_off
+            )
+            settingsFullScreenCallsHolder.setOnClickListener {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    openFullScreenIntentSettings(BuildConfig.APPLICATION_ID)
                 }
             }
         }
