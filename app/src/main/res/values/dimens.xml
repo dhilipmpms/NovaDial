@@ -11,6 +11,9 @@
     <dimen name="call_control_max_height">240dp</dimen>
     <dimen name="call_control_button_size">72dp</dimen>
     <dimen name="recyclerview_fab_padding">100dp</dimen>
+    <dimen name="bottom_tab_highlight_width">60dp</dimen>
+    <dimen name="bottom_tab_highlight_height">32dp</dimen>
+    <dimen name="bottom_tab_highlight_radius">16dp</dimen>
 
     <dimen name="caller_name_text_size">34sp</dimen>
     <dimen name="call_status_text_size">20sp</dimen>
