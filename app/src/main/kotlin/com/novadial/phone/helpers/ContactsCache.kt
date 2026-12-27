@@ -7,8 +7,8 @@ import android.os.Looper
 import android.provider.ContactsContract
 import android.util.Log
 import org.fossify.commons.extensions.baseConfig
+import org.fossify.commons.extensions.getAllContactSources
 import org.fossify.commons.extensions.getMyContactsCursor
-import org.fossify.commons.extensions.getVisibleContactSources
 import org.fossify.commons.extensions.hasPermission
 import org.fossify.commons.helpers.ContactsHelper
 import org.fossify.commons.helpers.MyContactsContentProvider
@@ -17,6 +17,7 @@ import org.fossify.commons.helpers.SMT_PRIVATE
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.PhoneNumber
 import org.fossify.commons.models.contacts.Contact
+import org.fossify.commons.models.contacts.ContactSource
 
 object ContactsCache {
     private var cachedContacts: List<Contact>? = null
@@ -82,24 +83,30 @@ object ContactsCache {
      */
     fun visibleOnly(context: Context, contacts: List<Contact>): List<Contact> {
         if (context.baseConfig.ignoredContactSources.isEmpty()) return contacts
-        val visible = context.getVisibleContactSources().toHashSet()
+        val visible = context.getAllContactSources().map { it.getFullIdentifier() }.toSet() - context.baseConfig.ignoredContactSources
         val sources = accountsByContact(context)
         return contacts.filter { contact ->
-            contact.source in visible || sources[contact.contactId].orEmpty().any { it in visible }
+            if (contact.isPrivate()) SMT_PRIVATE in visible else sources[contact.contactId].orEmpty().any { it in visible }
         }
     }
 
-    /** Each contact's accounts, by name, as the contact filter names them. */
+    /** Each contact's accounts, by name and type: two apps can use the same account name. */
     private fun accountsByContact(context: Context): Map<Int, Set<String>> {
         val result = HashMap<Int, MutableSet<String>>()
-        val projection = arrayOf(ContactsContract.RawContacts.CONTACT_ID, ContactsContract.RawContacts.ACCOUNT_NAME)
+        val projection = arrayOf(
+            ContactsContract.RawContacts.CONTACT_ID,
+            ContactsContract.RawContacts.ACCOUNT_NAME,
+            ContactsContract.RawContacts.ACCOUNT_TYPE
+        )
         try {
             context.contentResolver.query(
                 ContactsContract.RawContacts.CONTENT_URI, projection, "${ContactsContract.RawContacts.DELETED} = 0", null, null
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
-                    val name = cursor.getString(1) ?: continue
-                    result.getOrPut(cursor.getInt(0)) { HashSet() }.add(name)
+                    // Phone storage has no account name or type
+                    val name = cursor.getString(1).orEmpty()
+                    val type = cursor.getString(2).orEmpty()
+                    result.getOrPut(cursor.getInt(0)) { HashSet() }.add(ContactSource(name, type, name).getFullIdentifier())
                 }
             }
         } catch (e: SecurityException) {
