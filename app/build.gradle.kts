@@ -241,9 +241,22 @@ detekt {
     allRules = false
 }
 
+// ez-vcard pulls in jackson (JSON/jCard) and jsoup (HTML/hCard); the app only reads and writes
+// plain-text vCards, so drop both, removing their published CVEs from the APK. freemarker is NOT
+// excluded: ez-vcard's plain-text VCardReader references it, so dropping it breaks vCard import
+// (verified: Ezvcard.parse() throws NoClassDefFoundError freemarker/template/TemplateException).
+fun ModuleDependency.excludeUnusedVCardFormats() {
+    exclude(group = "com.fasterxml.jackson.core")
+    exclude(group = "org.jsoup", module = "jsoup")
+}
+
 dependencies {
-    implementation(libs.fossify.commons)
-    implementation(libs.ezvcard)
+    implementation(libs.fossify.commons) {
+        excludeUnusedVCardFormats()
+    }
+    implementation(libs.ezvcard) {
+        excludeUnusedVCardFormats()
+    }
     implementation(libs.indicator.fast.scroll)
     implementation(libs.autofit.text.view)
     implementation(libs.kotlinx.serialization.json)
