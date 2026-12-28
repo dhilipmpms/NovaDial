@@ -258,4 +258,8 @@
     <string name="unmute">Включить звук</string>
     <string name="speaker_off">Выключить динамик</string>
     <string name="show_floating_call_button">Показывать плавающую кнопку вызова при выходе с экрана вызова</string>
+    <string name="add_email_button">+ Добавить Email</string>
+    <string name="full_screen_incoming_calls_off">Нет разрешения: входящие вызовы могут исчезать с экрана, пока телефон продолжает звонить. Нажмите, чтобы разрешить.</string>
+    <string name="full_screen_incoming_calls_on">Разрешено</string>
+    <string name="full_screen_incoming_calls">Входящие вызовы в полноэкранном режиме</string>
 </resources>
