@@ -10,6 +10,7 @@ import android.os.Looper
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.telecom.VideoProfile
 import android.telephony.TelephonyManager
 import android.util.Log
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -144,6 +145,37 @@ fun BaseSimpleActivity.callContactWithSimWithConfirmationCheck(
         }
     } else {
         callContactWithSim(recipient, useMainSIM)
+    }
+}
+
+/**
+ * Starts a carrier (ViLTE) video call. As the default dialer the app places it itself; opening a
+ * tel: link with a video extra let Android pick any app that handles tel: links, such as a
+ * Contacts screen that only says to use the Phone app.
+ */
+fun SimpleActivity.startVideoCallIntent(recipient: String) {
+    val telUri = Uri.parse("tel:$recipient")
+    if (!isNovaDialDefaultDialer()) {
+        val intent = Intent(Intent.ACTION_VIEW, telUri).apply {
+            putExtra(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL)
+        }
+        if (intent.resolveActivity(packageManager) != null) {
+            startActivity(intent)
+        } else {
+            toast(com.novadial.phone.R.string.no_video_call_app)
+        }
+        return
+    }
+    getHandleToUse(intent = null, phoneNumber = recipient) { handle ->
+        val extras = Bundle().apply {
+            putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, VideoProfile.STATE_BIDIRECTIONAL)
+            if (handle != null) putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+        }
+        try {
+            telecomManager.placeCall(telUri, extras)
+        } catch (ignored: SecurityException) {
+            toast(com.novadial.phone.R.string.no_video_call_app)
+        }
     }
 }
 
