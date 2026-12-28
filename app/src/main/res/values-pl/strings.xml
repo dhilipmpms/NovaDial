@@ -258,4 +258,8 @@
     <string name="speaker_off">Głośnik wyłączony</string>
     <string name="show_floating_call_button">Wyświetlaj pływający przycisk połączenia po opuszczeniu ekranu rozmowy</string>
     <string name="use_system_call_notification">Używaj powiadomień o połączeniach systemu Android (pozostają na górze panelu powiadomień)</string>
+    <string name="full_screen_incoming_calls">Połączenia przychodzące na pełnym ekranie</string>
+    <string name="full_screen_incoming_calls_on">Dozwolone</string>
+    <string name="full_screen_incoming_calls_off">Niedozwolone: połączenia przychodzące mogą znikać z ekranu, gdy telefon nadal dzwoni. Dotknij, aby zezwolić.</string>
+    <string name="add_email_button">+ Dodaj e-mail</string>
 </resources>
