@@ -258,4 +258,8 @@
     <string name="speaker_off">Stäng av högtalaren</string>
     <string name="show_floating_call_button">Visa flytande samtalsknapp när du lämnar samtalsskärmen</string>
     <string name="use_system_call_notification">Använd Androids samtalsavisering (stannar överst i aviseringspanelen)</string>
+    <string name="full_screen_incoming_calls">Inkommande samtal i helskärm</string>
+    <string name="full_screen_incoming_calls_on">Tillåtet</string>
+    <string name="full_screen_incoming_calls_off">Inte tillåtet: inkommande samtal kan försvinna från skärmen medan telefonen fortfarande ringer. Tryck för att tillåta.</string>
+    <string name="add_email_button">+ Lägg till e-postadress</string>
 </resources>
